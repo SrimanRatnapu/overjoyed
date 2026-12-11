@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Modules that talk to Windows: keyboard/mouse (SendInput), virtual Xbox (ViGEm), gamepads (XInput). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Overjoyed.Core\Overjoyed.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Needs the ViGEmBus driver installed on the PC (see README). -->
+    <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
+  </ItemGroup>
+</Project>

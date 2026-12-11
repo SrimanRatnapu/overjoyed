@@ -1,0 +1,79 @@
+# Overjoyed (new framework)
+
+A from-scratch rebuild of Overjoyed, the Jett Foundation's accessible control app.
+The goal is a **framework**: any input (on-screen dial, gamepad, Quadstick, blinks...) can drive any output
+(keyboard, mouse, virtual Xbox pad, later Switch or a physical magnet board), using a layout per game.
+
+The earlier versions ([classic](https://github.com/antable93/ClassicOverjoyedOpenSource),
+[hub](https://github.com/antable93/OverjoyedAccessibleControlHub)) are treated as MVPs: reference, not a base.
+
+## How it works (in one picture)
+
+```
+INPUT modules  ──Signal──▶  PROCESSORS  ──▶  LAYOUT (bindings)  ──▶  OUTPUT modules
+"dial.north"                (optional)       dial.north → xbox         keyboard, mouse,
+"gamepad.A"                 aim assist,      LeftStick.Up (Hold)       xbox, ...
+                            dwell, ...
+```
+
+- An **input module** reports what the user did as a `Signal` (e.g. `dial.north` was pressed).
+- **Processors** (optional) can change or drop signals: smoothing, aim assist, dwell.
+- The **layout** says what each trigger does: which output, which control, and how (Hold / Tap / Toggle).
+- An **output module** does it: presses a key, pushes a stick, clicks the mouse.
+
+The `Engine` (in `src/Overjoyed.Core/Engine.cs`) connects all of these. It always releases held
+buttons when you stop or switch layouts, so nothing gets stuck.
+
+## Folders
+
+| Folder | What's in it | Runs on |
+|---|---|---|
+| `src/Overjoyed.Core` | The engine, the module interfaces, layouts, dial logic. No UI. | Any OS |
+| `src/Overjoyed.Modules.Windows` | Keyboard/mouse output, virtual Xbox output, gamepad input | Windows |
+| `src/Overjoyed.App` | The settings window and the on-screen dial (WPF) | Windows |
+| `tests/Overjoyed.Core.Tests` | Unit tests for Core | Any OS |
+| `layouts/` | Layout files (JSON, comments allowed) | |
+| `docs/` | Stack decision and the winter-break work split | |
+
+## Getting started (Windows)
+
+1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Visual Studio 2022/2026 with the
+   **.NET desktop development** workload (or VS Code + C# Dev Kit).
+2. Install the **ViGEmBus** driver (needed for the virtual Xbox controller):
+   https://github.com/nefarius/ViGEmBus/releases. The app still runs without it; only Xbox output is disabled.
+3. Build and test:
+   ```
+   dotnet build Overjoyed.slnx
+   dotnet test Overjoyed.slnx
+   ```
+4. Run `src/Overjoyed.App` (F5 in Visual Studio). Pick **Keyboard test (Notepad)**, press Start,
+   open Notepad, and hover the dial in the bottom-right corner. You should see W/D/S/A typed.
+
+**On Mac/Linux** you can still build and test the Core: `dotnet test tests/Overjoyed.Core.Tests`.
+
+> Status: this scaffold was written without access to a Windows machine and has **not been compiled yet**.
+> Step 1 for whoever builds it first: fix any compile errors and tick this off.
+
+## Adding a module
+
+1. Create a class that implements `IInputModule` or `IOutputModule` (see `src/Overjoyed.Core/Modules.cs`).
+   Use `KeyboardOutput` or `DialInput` as a small example.
+2. Add it to the `inputs` or `outputs` list in `MainWindow.StartEngine()`.
+3. Use its id in a layout file, e.g. `"output": "myModule", "control": "Fire"`.
+
+Put any logic that doesn't need Windows (maths, state) in `Overjoyed.Core` and test it there.
+
+## Accessibility rules (non-negotiable)
+
+- Every screen is fully usable with the **keyboard alone** (Tab, arrows, Enter, Esc). Focus is always visible.
+- Every control has a **name Narrator reads** (`Label Target=` or `AutomationProperties.Name`).
+- **Colours only via theme brushes** (`{DynamicResource ...}`), never hard-coded. Every theme defines every brush.
+- **Text scales** (the Text size slider) and layouts must still fit at the largest size.
+- The dial never needs a precise click: hover works, and dwell is planned.
+- Check with **Narrator** and **Accessibility Insights for Windows** before merging UI changes.
+
+## Conventions
+
+- Trigger ids: `moduleId.name` (`dial.north`, `gamepad.A`).
+- Coordinates: `-1..1`, **+Y is down** (like the screen). Output modules convert if their device differs.
+- One branch + pull request per task. Don't change the interfaces in `Modules.cs` without telling the team.

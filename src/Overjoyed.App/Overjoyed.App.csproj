@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Windows app: settings window + the on-screen dial overlay. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Overjoyed.Core\Overjoyed.Core.csproj" />
+    <ProjectReference Include="..\Overjoyed.Modules.Windows\Overjoyed.Modules.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Copy the sample layouts next to the .exe so the app can find them. -->
+    <None Include="..\..\layouts\*.json" Link="layouts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

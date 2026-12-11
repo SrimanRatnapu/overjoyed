@@ -1,0 +1,18 @@
+// Shotgun King: The Final Checkmate. The game supports Xbox controllers, so we drive a virtual Xbox pad.
+// TODO (Person B, task B1): confirm the game's controller mapping and its process name (Task Manager →
+// Details tab, without ".exe"), then fix the bindings and "games" below. Everything here is a first guess.
+{
+  "name": "Shotgun King",
+  "games": [ "ShotgunKing" ],
+  "bindings": [
+    { "trigger": "dial.north", "output": "xbox", "control": "LeftStick.Up" },
+    { "trigger": "dial.east",  "output": "xbox", "control": "LeftStick.Right" },
+    { "trigger": "dial.south", "output": "xbox", "control": "LeftStick.Down" },
+    { "trigger": "dial.west",  "output": "xbox", "control": "LeftStick.Left" },
+
+    { "trigger": "gamepad.A",         "output": "xbox", "control": "A" },
+    { "trigger": "gamepad.B",         "output": "xbox", "control": "B" },
+    { "trigger": "gamepad.RT",        "output": "xbox", "control": "RT" },
+    { "trigger": "gamepad.LeftStick", "output": "xbox", "control": "LeftStick" }
+  ]
+}

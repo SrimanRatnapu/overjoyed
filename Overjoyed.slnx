@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Overjoyed.Core/Overjoyed.Core.csproj" />
+    <Project Path="src/Overjoyed.Modules.Windows/Overjoyed.Modules.Windows.csproj" />
+    <Project Path="src/Overjoyed.App/Overjoyed.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Overjoyed.Core.Tests/Overjoyed.Core.Tests.csproj" />
+  </Folder>
+</Solution>

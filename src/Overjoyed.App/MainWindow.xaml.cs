@@ -1,0 +1,98 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using Overjoyed.Core;
+using Overjoyed.Modules.Windows;
+
+namespace Overjoyed.App;
+
+public partial class MainWindow : Window
+{
+    private readonly LayoutStore _store = new(Path.Combine(AppContext.BaseDirectory, "layouts"));
+    private readonly DialInput _dial = new();
+    private Engine? _engine;
+    private OverlayWindow? _overlay;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        LoadLayouts();
+        Closed += (_, _) => StopEngine();
+    }
+
+    private void LoadLayouts()
+    {
+        try
+        {
+            var layouts = _store.LoadAll();
+            LayoutPicker.ItemsSource = layouts;
+            LayoutPicker.SelectedIndex = layouts.Count > 0 ? 0 : -1;
+            if (layouts.Count == 0) SetStatus($"No layouts found in {_store.Folder}.");
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not load layouts: {ex.Message}");
+        }
+    }
+
+    private void StartStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_engine is null) StartEngine();
+        else StopEngine();
+    }
+
+    private void StartEngine()
+    {
+        if (LayoutPicker.SelectedItem is not Layout layout)
+        {
+            SetStatus("Pick a layout first.");
+            return;
+        }
+
+        // Every module the app knows about. Adding a module = adding it to one of these lists.
+        var inputs = new IInputModule[] { _dial, new GamepadInput() };
+        var outputs = new IOutputModule[] { new KeyboardOutput(), new MouseOutput(), new XboxOutput() };
+
+        _engine = new Engine(inputs, outputs);
+        _engine.Log += message => Dispatcher.InvokeAsync(() => SetStatus(message));
+        _engine.UseLayout(layout);
+        _engine.Start();
+
+        _overlay = new OverlayWindow(_dial);
+        _overlay.Show();
+
+        StartStop.Content = "_Stop";
+        LayoutPicker.IsEnabled = false;
+        SetStatus($"Running: {layout.Name}.");
+    }
+
+    private void StopEngine()
+    {
+        _engine?.Stop();
+        _engine = null;
+        _overlay?.Close();
+        _overlay = null;
+
+        StartStop.Content = "_Start";
+        LayoutPicker.IsEnabled = true;
+        SetStatus("Stopped.");
+    }
+
+    private void ThemePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        if (ThemePicker.SelectedItem is ComboBoxItem { Tag: string theme })
+        {
+            App.ApplyTheme(theme);
+            _overlay?.Redraw();
+        }
+    }
+
+    private void SetStatus(string message)
+    {
+        Status.Text = message;
+        // Tell Narrator the status changed (works with LiveSetting="Polite" in the XAML).
+        UIElementAutomationPeer.FromElement(Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+}

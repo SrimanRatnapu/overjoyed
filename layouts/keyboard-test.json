@@ -1,0 +1,12 @@
+// First thing to try: open Notepad, start this layout, hover the dial.
+// North/East/South/West type W/D/S/A into Notepad. If that works, the whole pipeline works.
+{
+  "name": "Keyboard test (Notepad)",
+  "games": [ "notepad" ],
+  "bindings": [
+    { "trigger": "dial.north", "output": "keyboard", "control": "W", "behavior": "Tap" },
+    { "trigger": "dial.east",  "output": "keyboard", "control": "D", "behavior": "Tap" },
+    { "trigger": "dial.south", "output": "keyboard", "control": "S", "behavior": "Tap" },
+    { "trigger": "dial.west",  "output": "keyboard", "control": "A", "behavior": "Tap" }
+  ]
+}
