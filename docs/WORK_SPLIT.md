@@ -1,6 +1,6 @@
-# Winter break work split (Dec 11 – Jan 4)
+# Winter break work split (Dec 11 – Jan 6)
 
-**Goal for Jan 4:** a working demo of the *framework*. That means:
+**Goal for Jan 6:** a working demo of the *framework*. That means:
 1. The app opens and works **with the keyboard only**: pick a layout, change the theme, change the text size.
 2. Hovering the **on-screen dial** plays **Shotgun King** through the virtual Xbox controller.
 3. A **gamepad** (standing in for a Quadstick) works as a second input in the same layout.
@@ -23,8 +23,8 @@ don't block anyone. If a B task isn't merged by its deadline, A picks it up. Tha
 | A4 | **Auto-switch per game** (`ForegroundWatcher` TODO). | Dec 21–23 | Focusing Notepad switches layouts with no clicks |
 | A5 | **Play Shotgun King.** Confirm its controller mapping and process name, then fix `layouts/shotgun-king.json`. Play it with the dial and fix what's awkward. Wire in B's processors if they're merged. | Dec 26–30 | One full run of the game played with the dial |
 | A6 | **Simple layout editor.** A list of bindings in the main window. Add/remove a binding with dropdowns (trigger, output, control, behavior), then save. Fully keyboard-usable. | Dec 29 – Jan 1 | A new layout made without editing JSON |
-| A7 | **Accessibility pass.** Keyboard-only walkthrough, Narrator, high contrast, biggest text size, Accessibility Insights FastPass. Fix issues. | Jan 1–2 | No FastPass failures; checklist in the README holds |
-| A8 | **Demo.** Merge B's work, record a 3-minute video, update the README, send it to Anthony. | Jan 3–4 | Video and repo link sent |
+| A7 | **Accessibility pass.** Keyboard-only walkthrough, Narrator, high contrast, biggest text size, Accessibility Insights FastPass. Fix issues. | Jan 1–4 | No FastPass failures; checklist in the README holds |
+| A8 | **Demo.** Merge B's work, record a 3-minute video, update the README, send it to Anthony. | Jan 5–6 | Video and repo link sent |
 
 ### Person B
 
@@ -38,9 +38,9 @@ Stubs already exist, so each task starts with a file to fill in. Do them in orde
 | B0 | **Get set up.** Clone, read the README and `Modules.cs`, run the Core tests | Any OS | ~1 h | Before leaving |
 | B1 | **CI:** a GitHub Actions build + test on every PR | Any OS | ~1 h | Dec 18 |
 | B2 | **Gamepad / Quadstick input module** (XInput), plus a unit-tested button-diff class in Core | Windows + pad | ~3–4 h | Dec 30 (else A takes it) |
-| B3 | **Stick shaping processor**: dead zone, response curve, smoothing (accessible aim v1) | Any OS, offline | ~2 h | Jan 2 |
-| B4 | **Debounce processor**: tremor filter with a fake clock in tests | Any OS, offline | ~1.5 h | Jan 2 |
-| B5 | **Layout validator**: clear errors for typos in layout files | Any OS, offline | ~1.5 h | Jan 2 |
+| B3 | **Stick shaping processor**: dead zone, response curve, smoothing (accessible aim v1) | Any OS, offline | ~2 h | Jan 4 |
+| B4 | **Debounce processor**: tremor filter with a fake clock in tests | Any OS, offline | ~1.5 h | Jan 4 |
+| B5 | **Layout validator**: clear errors for typos in layout files | Any OS, offline | ~1.5 h | Jan 4 |
 | B6 | *(Stretch)* **Automated accessibility test** with Axe.Windows, added to CI | Windows | ~2 h | Any time |
 
 If B gets past B2, A wires the processors (B3, B4) and the validator (B5) into `MainWindow` during A5/A6. They make
