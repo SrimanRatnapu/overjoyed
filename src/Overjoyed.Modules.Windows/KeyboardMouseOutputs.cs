@@ -30,11 +30,13 @@ public sealed class KeyboardOutput : IOutputModule
 /// "Cursor" + Move nudges the cursor by (x, y) pixels: give the binding a Scale for speed.
 /// TODO: continuous aiming (hold a direction = keep moving) belongs in a processor or a timer here.
 /// </summary>
-public sealed class MouseOutput : IOutputModule
+public sealed class MouseOutput : IOutputModule, IHasMoveControls
 {
     public string Id => "mouse";
     public string DisplayName => "Mouse";
-    public IReadOnlyList<string> Controls { get; } = new[] { "Left", "Right", "Middle", "Cursor" };
+    public IReadOnlyList<string> Controls { get; } = Array.AsReadOnly(new[] { "Left", "Right", "Middle", "Cursor" });
+
+    public IReadOnlyList<string> MoveControls { get; } = Array.AsReadOnly(new[] { "Cursor" });
 
     public void Start() { }
     public void Stop() { }

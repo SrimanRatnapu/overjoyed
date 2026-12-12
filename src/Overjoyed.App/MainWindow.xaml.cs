@@ -52,7 +52,7 @@ public partial class MainWindow : Window
 
         // Every module the app knows about. Adding a module = adding it to one of these lists.
         var inputs = new IInputModule[] { _dial, new GamepadInput() };
-        var outputs = new IOutputModule[] { new KeyboardOutput(), new MouseOutput(), new XboxOutput() };
+        var outputs = AppModules.CreateOutputs();
 
         _engine = new Engine(inputs, outputs);
         _engine.Log += message => Dispatcher.InvokeAsync(() => SetStatus(message));
@@ -64,6 +64,7 @@ public partial class MainWindow : Window
 
         StartStop.Content = "_Stop";
         LayoutPicker.IsEnabled = false;
+        TestOutputs.IsEnabled = false; // the tester makes its own outputs: never two virtual pads at once
         SetStatus($"Running: {layout.Name}.");
     }
 
@@ -76,7 +77,14 @@ public partial class MainWindow : Window
 
         StartStop.Content = "_Start";
         LayoutPicker.IsEnabled = true;
+        TestOutputs.IsEnabled = true;
         SetStatus("Stopped.");
+    }
+
+    private void TestOutputs_Click(object sender, RoutedEventArgs e)
+    {
+        if (_engine is not null) return;
+        new OutputTesterWindow(this, TextSize).ShowDialog();
     }
 
     private void ThemePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)

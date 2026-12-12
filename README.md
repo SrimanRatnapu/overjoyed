@@ -49,6 +49,7 @@ buttons when you stop or switch layouts, so nothing gets stuck.
    ```
 4. Run `src/Overjoyed.App` (F5 in Visual Studio). Pick **Keyboard test (Notepad)**, press Start,
    open Notepad, and hover the dial in the bottom-right corner. You should see W/D/S/A typed.
+5. To check each output by hand, press **Test outputs…** and follow [docs/OUTPUT_CHECKLIST.md](docs/OUTPUT_CHECKLIST.md).
 
 **On Mac/Linux** the whole solution builds and the tests run too (`dotnet build Overjoyed.slnx`,
 `dotnet test Overjoyed.slnx`). The app itself only runs on Windows, and the few tests that load the ViGEm library
@@ -60,8 +61,9 @@ show as skipped.
 ## Adding a module
 
 1. Create a class that implements `IInputModule` or `IOutputModule` (see `src/Overjoyed.Core/Modules.cs`).
-   Use `KeyboardOutput` or `DialInput` as a small example.
-2. Add it to the `inputs` or `outputs` list in `MainWindow.StartEngine()`, and to the same lists in
+   Use `KeyboardOutput` or `DialInput` as a small example. If some of an output's controls only react to Move
+   (a stick, a cursor), also implement `IHasMoveControls`.
+2. Add it to the `inputs` list in `MainWindow.StartEngine()` or the outputs in `AppModules.CreateOutputs()`, and to the same lists in
    `tests/Overjoyed.Modules.Windows.Tests/BundledLayoutTests.cs` (which checks the bundled layouts).
 3. Use its id in a layout file, e.g. `"output": "myModule", "control": "Fire"`.
 

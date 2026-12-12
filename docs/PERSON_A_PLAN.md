@@ -53,15 +53,23 @@ Nothing here changes the interfaces in `Modules.cs`.
 
 ## A2. Verify outputs · Dec 15–17
 
-**Claude**
-- Add an **output tester**: a small window you open from the main window. It lists every output's controls.
-  Tab to one, press Enter, and it holds the control for one second. That makes checking all 27 Xbox controls
-  quick, and it can be reused in the A6 editor as a "Try it" button.
-- Write a checklist of every control: 15 buttons, LT/RT, both sticks with Move, and the 8 `Stick.Direction` presses.
+**Claude** (done Dec 12)
+- **Test outputs… window** (Alt+O in the main window, only while stopped).
+  - Pick an output and a control, then Enter: buttons and keys are held for 1 second; sticks and the cursor move
+    up, right, down and left.
+  - An optional wait gives you time to switch to Notepad. Stop lets go of everything at once.
+  - Every key and click Overjoyed sends is tagged, and the tester ignores tagged input, so its own keys can't
+    press its buttons while yours (Stop, Esc) always work.
+  - The logic is `OutputTester` in Core, unit-tested with a fake clock. The A6 editor will reuse it for "Try it".
+- Outputs now say which of their controls only react to Move: the new optional `IHasMoveControls` interface,
+  in its own file (`Modules.cs` is unchanged). It covers the Xbox sticks and the mouse cursor. **Tell B** it exists:
+  B2's gamepad module doesn't need it, but the A6 editor will use it.
+- **[OUTPUT_CHECKLIST.md](OUTPUT_CHECKLIST.md)**: every control, with what to expect, plus the Shotgun King risk
+  check. A test fails if the checklist misses an Xbox or mouse control.
 
 **You**
-- Go through the checklist in Notepad (keyboard), on the desktop (mouse), and in a gamepad tester (Xbox).
-  Pay attention to the stick Y direction: up on the dial should be up in the tester.
+- Go through [OUTPUT_CHECKLIST.md](OUTPUT_CHECKLIST.md): keyboard in Notepad, mouse, and Xbox in `joy.cpl` or a
+  gamepad tester. Pay attention to the stick Y direction: up on the dial should be up in the tester.
 - **Test this risk early (15 min):** launch Shotgun King with the virtual pad connected, then move the mouse over
   the dial.
   - Does the game switch to mouse controls, or move its own cursor?

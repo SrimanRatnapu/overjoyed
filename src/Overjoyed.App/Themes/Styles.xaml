@@ -50,6 +50,43 @@
     <Setter Property="FocusVisualStyle" Value="{StaticResource StrongFocus}" />
   </Style>
 
+  <Style TargetType="ListBox">
+    <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource StrongFocus}" />
+  </Style>
+
+  <!-- List rows: tall enough to hit, the thick focus ring, and a selection that stays visible (and themed)
+       whether or not the list has focus. Selected text uses the window background colour on the accent:
+       at least 4.5:1 in every theme. -->
+  <Style TargetType="ListBoxItem">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource StrongFocus}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="2"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource WindowBackgroundBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style TargetType="Slider">
     <Setter Property="FocusVisualStyle" Value="{StaticResource StrongFocus}" />
   </Style>

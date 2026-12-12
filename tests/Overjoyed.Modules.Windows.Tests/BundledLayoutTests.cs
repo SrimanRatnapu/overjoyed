@@ -10,15 +10,15 @@ namespace Overjoyed.Modules.Windows.Tests;
 /// </summary>
 public class BundledLayoutTests
 {
-    // The same modules MainWindow.StartEngine() uses: add new modules here too (see "Adding a module" in the README). None of them touches Windows until Start(), except that
+    // The same modules the app uses (inputs in MainWindow.StartEngine(), outputs in AppModules.CreateOutputs()):
+    // add new modules here too (see "Adding a module" in the README). None of them touches Windows until Start(), except that
     // XboxOutput can't even be created off Windows (it loads the ViGEm library), so it's stood in for by its names.
     private static readonly IInputModule[] Inputs = { new DialInput(), new GamepadInput() };
-    private static readonly IOutputModule[] Outputs = { new KeyboardOutput(), new MouseOutput(), new NamesOnlyOutput("xbox", XboxControls.All) };
+    private static readonly IOutputModule[] Outputs = { new KeyboardOutput(), new MouseOutput(), new NamesOnlyOutput("xbox", XboxControls.All, XboxControls.Sticks) };
 
-    // Triggers that send Move signals, and controls that only react to Move. A press can't drive these controls,
-    // and a Move can't drive anything else. Keep in step with GamepadInput, XboxOutput and MouseOutput.
+    // Triggers that send Move signals. A Move can only drive a control the output lists in IHasMoveControls, and a
+    // press can't drive those. Keep in step with GamepadInput.
     private static readonly HashSet<string> MoveTriggers = new(StringComparer.OrdinalIgnoreCase) { "gamepad.LeftStick", "gamepad.RightStick" };
-    private static readonly HashSet<string> MoveControls = new(StringComparer.OrdinalIgnoreCase) { "xbox/LeftStick", "xbox/RightStick", "mouse/Cursor" };
 
     public static TheoryData<string> LayoutFiles()
     {
@@ -57,7 +57,7 @@ public class BundledLayoutTests
                 problems.Add($"{where}: '{b.Output}' has no control '{b.Control}'");
 
             if (output is not null && triggers.Contains(b.Trigger)
-                && MoveTriggers.Contains(b.Trigger) != MoveControls.Contains($"{output.Id}/{b.Control}"))
+                && MoveTriggers.Contains(b.Trigger) != OutputTester.IsMoveControl(output, b.Control))
             {
                 problems.Add(MoveTriggers.Contains(b.Trigger)
                     ? $"{where}: stick '{b.Trigger}' can't drive '{b.Control}', which only reacts to presses"
@@ -75,11 +75,13 @@ public class BundledLayoutTests
     private static string LayoutsFolder() => Path.Combine(AppContext.BaseDirectory, "layouts");
 
     /// <summary>An output that only has an id and control names: enough to check a layout's bindings.</summary>
-    private sealed class NamesOnlyOutput(string id, IReadOnlyList<string> controls) : IOutputModule
+    private sealed class NamesOnlyOutput(string id, IReadOnlyList<string> controls, IReadOnlyList<string> moveControls)
+        : IOutputModule, IHasMoveControls
     {
         public string Id => id;
         public string DisplayName => id;
         public IReadOnlyList<string> Controls => controls;
+        public IReadOnlyList<string> MoveControls => moveControls;
         public void Start() { }
         public void Stop() { }
         public void Press(string control) { }

@@ -22,5 +22,6 @@
   <ItemGroup>
     <!-- The same layout files the app ships with, copied next to the tests. -->
     <None Include="..\..\layouts\*.json" LinkBase="layouts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\OUTPUT_CHECKLIST.md" Link="OUTPUT_CHECKLIST.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

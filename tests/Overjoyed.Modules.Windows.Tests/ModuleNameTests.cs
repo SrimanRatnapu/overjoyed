@@ -52,7 +52,28 @@ public class ModuleNameTests
         var xbox = new XboxOutput();
         Assert.Equal("xbox", xbox.Id);
         Assert.Same(XboxControls.All, xbox.Controls);
+        Assert.Same(XboxControls.Sticks, xbox.MoveControls);
     }
+
+    [Fact]
+    public void Only_the_two_xbox_sticks_are_move_controls()
+    {
+        Assert.Equal(new[] { "LeftStick", "RightStick" }, XboxControls.Sticks);
+        Assert.All(XboxControls.Sticks, s => Assert.Contains(s, XboxControls.All));
+    }
+
+    [Fact]
+    public void Only_the_mouse_cursor_is_a_move_control()
+    {
+        var mouse = new MouseOutput();
+        Assert.Equal(new[] { "Cursor" }, mouse.MoveControls);
+        Assert.True(Overjoyed.Core.OutputTester.IsMoveControl(mouse, "cursor"));
+        Assert.False(Overjoyed.Core.OutputTester.IsMoveControl(mouse, "Left"));
+    }
+
+    [Fact]
+    public void The_keyboard_has_no_move_controls() =>
+        Assert.False(Overjoyed.Core.OutputTester.IsMoveControl(new KeyboardOutput(), "Up"));
 
     [WindowsFact]
     public void Every_xbox_button_name_has_a_ViGEm_button()

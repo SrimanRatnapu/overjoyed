@@ -29,16 +29,16 @@ internal static class NativeInput
         Send(new INPUT
         {
             type = InputKeyboard,
-            u = new InputUnion { ki = new KEYBDINPUT { wScan = scanCode, dwFlags = flags } },
+            u = new InputUnion { ki = new KEYBDINPUT { wScan = scanCode, dwFlags = flags, dwExtraInfo = InjectedInput.Tag } },
         });
     }
 
     public static void MouseButton(uint flag) =>
-        Send(new INPUT { type = InputMouse, u = new InputUnion { mi = new MOUSEINPUT { dwFlags = flag } } });
+        Send(new INPUT { type = InputMouse, u = new InputUnion { mi = new MOUSEINPUT { dwFlags = flag, dwExtraInfo = InjectedInput.Tag } } });
 
     /// <summary>Move the cursor by (dx, dy) pixels relative to where it is.</summary>
     public static void MoveBy(int dx, int dy) =>
-        Send(new INPUT { type = InputMouse, u = new InputUnion { mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = MouseMove } } });
+        Send(new INPUT { type = InputMouse, u = new InputUnion { mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = MouseMove, dwExtraInfo = InjectedInput.Tag } } });
 
     private static void Send(INPUT input) =>
         SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
@@ -86,6 +86,25 @@ internal static class NativeInput
         public uint time;
         public nint dwExtraInfo;
     }
+}
+
+/// <summary>
+/// Every key and mouse event Overjoyed sends carries this tag, so Overjoyed's own windows can tell those apart from
+/// the user's real input (e.g. the output tester ignores its own keys, but never the user's Stop or Esc).
+/// </summary>
+public static class InjectedInput
+{
+    /// <summary>"OJOY" in ASCII. Put in the dwExtraInfo of every INPUT we send.</summary>
+    public const nint Tag = 0x4F4A4F59;
+
+    /// <summary>
+    /// True if the input message being handled right now on this thread was sent by Overjoyed.
+    /// Only meaningful inside a key or mouse event handler (it reads GetMessageExtraInfo).
+    /// </summary>
+    public static bool IsCurrentMessageOurs() => GetMessageExtraInfo() == Tag;
+
+    [DllImport("user32.dll")]
+    private static extern nint GetMessageExtraInfo();
 }
 
 /// <summary>Friendly key names ("W", "Space", "Up") to Windows virtual-key codes.</summary>

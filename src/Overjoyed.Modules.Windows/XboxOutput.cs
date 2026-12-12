@@ -12,7 +12,7 @@ namespace Overjoyed.Modules.Windows;
 ///   Sticks with Move: LeftStick, RightStick (x, y in -1..1, +Y is down)
 ///   Sticks with Press/Release: LeftStick.Up, LeftStick.Down, LeftStick.Left, LeftStick.Right (same for RightStick)
 /// </summary>
-public sealed class XboxOutput : IOutputModule
+public sealed class XboxOutput : IOutputModule, IHasMoveControls
 {
     // Button name -> ViGEm button. The names must match XboxControls.Buttons (a Windows-only test checks this).
     internal static readonly Dictionary<string, Xbox360Button> ButtonMap = new(StringComparer.OrdinalIgnoreCase)
@@ -33,11 +33,21 @@ public sealed class XboxOutput : IOutputModule
 
     public IReadOnlyList<string> Controls => XboxControls.All;
 
+    public IReadOnlyList<string> MoveControls => XboxControls.Sticks;
+
     public void Start()
     {
         _client = new ViGEmClient(); // throws if ViGEmBus is not installed
-        _pad = _client.CreateXbox360Controller();
-        _pad.Connect();
+        try
+        {
+            _pad = _client.CreateXbox360Controller();
+            _pad.Connect();
+        }
+        catch
+        {
+            Stop(); // don't leak the client: whoever called Start won't call Stop after it failed
+            throw;
+        }
     }
 
     public void Stop()
@@ -123,9 +133,13 @@ public static class XboxControls
         "A", "B", "X", "Y", "LB", "RB", "LS", "RS", "Start", "Back", "Guide", "Up", "Down", "Left", "Right",
     });
 
+    /// <summary>The two sticks. They only react to Move; to press a stick in one direction use e.g. "LeftStick.Up".</summary>
+    public static IReadOnlyList<string> Sticks { get; } = Array.AsReadOnly(new[] { "LeftStick", "RightStick" });
+
     /// <summary>Buttons, then LT/RT, the two sticks (for Move), and the eight "Stick.Direction" presses.</summary>
     public static IReadOnlyList<string> All { get; } = Buttons
-        .Concat(new[] { "LT", "RT", "LeftStick", "RightStick" })
+        .Concat(new[] { "LT", "RT" })
+        .Concat(Sticks)
         .Concat(new[] { "Left", "Right" }.SelectMany(s => new[] { "Up", "Down", "Left", "Right" }.Select(d => $"{s}Stick.{d}")))
         .ToList()
         .AsReadOnly();
