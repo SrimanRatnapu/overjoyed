@@ -4,5 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <!-- Lets the Windows projects (WPF app, Windows modules) compile on Mac and Linux too, e.g. for a quick
+         check on a Mac while travelling. They still only run on Windows. Has no effect when building on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 </Project>

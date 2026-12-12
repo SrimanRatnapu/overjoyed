@@ -54,6 +54,8 @@ public sealed class LayoutStore
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
+        // A misspelled property ("contorl", "behaviour") is an error, not silently ignored.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowTrailingCommas = true,
         Converters = { new JsonStringEnumConverter() },
     };
@@ -69,8 +71,21 @@ public sealed class LayoutStore
 
         return Directory.GetFiles(Folder, "*.json")
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .Select(path => Parse(File.ReadAllText(path)))
+            .Select(Load)
             .ToList();
+    }
+
+    /// <summary>Load one layout file. Problems name the file, so the user knows which one to fix.</summary>
+    public static Layout Load(string path)
+    {
+        try
+        {
+            return Parse(File.ReadAllText(path));
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(path)}: {ex.Message}", ex);
+        }
     }
 
     public void Save(Layout layout)

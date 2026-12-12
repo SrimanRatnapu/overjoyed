@@ -76,6 +76,46 @@ public class LayoutTests
             (binding.Trigger, binding.Output, binding.Control, binding.Behavior, binding.Scale));
     }
 
+    [Theory]
+    [InlineData("contorl")]
+    [InlineData("behaviour")]
+    [InlineData("scael")]
+    public void A_misspelled_binding_property_is_an_error(string property)
+    {
+        var json = $$"""{ "name": "Typo", "bindings": [ { "trigger": "t", "output": "o", "{{property}}": "x" } ] }""";
+
+        var ex = Assert.ThrowsAny<System.Text.Json.JsonException>(() => LayoutStore.Parse(json));
+        Assert.Contains(property, ex.Message);
+    }
+
+    [Fact]
+    public void A_misspelled_layout_property_is_an_error() =>
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => LayoutStore.Parse("""{ "name": "Typo", "game": [ "notepad" ] }"""));
+
+    [Fact]
+    public void Property_names_ignore_letter_case() =>
+        Assert.Equal("Case", LayoutStore.Parse("""{ "Name": "Case", "BINDINGS": [] }""").Name);
+
+    [Fact]
+    public void A_broken_file_is_named_in_the_error()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "overjoyed-test-" + Guid.NewGuid());
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "broken.json"), """{ "name": "Broken", "bindngs": [] }""");
+
+            var ex = Assert.Throws<InvalidDataException>(() => new LayoutStore(folder).LoadAll());
+
+            Assert.StartsWith("broken.json: ", ex.Message);
+            Assert.Contains("bindngs", ex.Message);
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void Layout_files_may_contain_comments()
     {

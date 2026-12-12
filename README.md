@@ -32,8 +32,9 @@ buttons when you stop or switch layouts, so nothing gets stuck.
 | `src/Overjoyed.Modules.Windows` | Keyboard/mouse output, virtual Xbox output, gamepad input | Windows |
 | `src/Overjoyed.App` | The settings window and the on-screen dial (WPF) | Windows |
 | `tests/Overjoyed.Core.Tests` | Unit tests for Core | Any OS |
-| `layouts/` | Layout files (JSON, comments allowed) | |
-| `docs/` | Stack decision and the winter-break work split | |
+| `tests/Overjoyed.Modules.Windows.Tests` | Checks the Windows modules' names and the bundled layouts | Any OS (a few tests need Windows) |
+| `layouts/` | Layout files (JSON, comments allowed; a misspelled property is an error) | |
+| `docs/` | Stack decision, the winter-break work split, Person B's task specs, Person A's plan | |
 
 ## Getting started (Windows)
 
@@ -49,16 +50,19 @@ buttons when you stop or switch layouts, so nothing gets stuck.
 4. Run `src/Overjoyed.App` (F5 in Visual Studio). Pick **Keyboard test (Notepad)**, press Start,
    open Notepad, and hover the dial in the bottom-right corner. You should see W/D/S/A typed.
 
-**On Mac/Linux** you can still build and test the Core: `dotnet test tests/Overjoyed.Core.Tests`.
+**On Mac/Linux** the whole solution builds and the tests run too (`dotnet build Overjoyed.slnx`,
+`dotnet test Overjoyed.slnx`). The app itself only runs on Windows, and the few tests that load the ViGEm library
+show as skipped.
 
-> Status: this scaffold was written without access to a Windows machine and has **not been compiled yet**.
-> Step 1 for whoever builds it first: fix any compile errors and tick this off.
+> Status: the whole solution compiles with no warnings and the tests pass, checked on Linux.
+> **It has not run on Windows yet.** Step 1 for whoever runs it first: do steps 1–4 above and tick this off.
 
 ## Adding a module
 
 1. Create a class that implements `IInputModule` or `IOutputModule` (see `src/Overjoyed.Core/Modules.cs`).
    Use `KeyboardOutput` or `DialInput` as a small example.
-2. Add it to the `inputs` or `outputs` list in `MainWindow.StartEngine()`.
+2. Add it to the `inputs` or `outputs` list in `MainWindow.StartEngine()`, and to the same lists in
+   `tests/Overjoyed.Modules.Windows.Tests/BundledLayoutTests.cs` (which checks the bundled layouts).
 3. Use its id in a layout file, e.g. `"output": "myModule", "control": "Fire"`.
 
 Put any logic that doesn't need Windows (maths, state) in `Overjoyed.Core` and test it there.
@@ -70,10 +74,10 @@ Put any logic that doesn't need Windows (maths, state) in `Overjoyed.Core` and t
 - **Colours only via theme brushes** (`{DynamicResource ...}`), never hard-coded. Every theme defines every brush.
 - **Text scales** (the Text size slider) and layouts must still fit at the largest size.
 - The dial never needs a precise click: hover works, and dwell is planned.
-- Check with **Narrator** and **Accessibility Insights for Windows** before merging UI changes.
+- Check with **Narrator** and **Accessibility Insights for Windows** before pushing UI changes.
 
 ## Conventions
 
 - Trigger ids: `moduleId.name` (`dial.north`, `gamepad.A`).
 - Coordinates: `-1..1`, **+Y is down** (like the screen). Output modules convert if their device differs.
-- One branch + pull request per task. Don't change the interfaces in `Modules.cs` without telling the team.
+- Push straight to `main` when `dotnet test Overjoyed.slnx` is green. Don't change the interfaces in `Modules.cs` without telling the team.

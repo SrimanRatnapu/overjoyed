@@ -14,7 +14,8 @@ namespace Overjoyed.Modules.Windows;
 /// </summary>
 public sealed class XboxOutput : IOutputModule
 {
-    private static readonly Dictionary<string, Xbox360Button> Buttons = new(StringComparer.OrdinalIgnoreCase)
+    // Button name -> ViGEm button. The names must match XboxControls.Buttons (a Windows-only test checks this).
+    internal static readonly Dictionary<string, Xbox360Button> ButtonMap = new(StringComparer.OrdinalIgnoreCase)
     {
         ["A"] = Xbox360Button.A, ["B"] = Xbox360Button.B, ["X"] = Xbox360Button.X, ["Y"] = Xbox360Button.Y,
         ["LB"] = Xbox360Button.LeftShoulder, ["RB"] = Xbox360Button.RightShoulder,
@@ -30,10 +31,7 @@ public sealed class XboxOutput : IOutputModule
     public string Id => "xbox";
     public string DisplayName => "Virtual Xbox controller";
 
-    public IReadOnlyList<string> Controls { get; } = Buttons.Keys
-        .Concat(new[] { "LT", "RT", "LeftStick", "RightStick" })
-        .Concat(new[] { "Left", "Right" }.SelectMany(s => new[] { "Up", "Down", "Left", "Right" }.Select(d => $"{s}Stick.{d}")))
-        .ToList();
+    public IReadOnlyList<string> Controls => XboxControls.All;
 
     public void Start()
     {
@@ -73,7 +71,7 @@ public sealed class XboxOutput : IOutputModule
     {
         if (_pad is null) return;
 
-        if (Buttons.TryGetValue(control, out var button))
+        if (ButtonMap.TryGetValue(control, out var button))
         {
             _pad.SetButtonState(button, pressed);
             return;
@@ -112,4 +110,23 @@ public sealed class XboxOutput : IOutputModule
     }
 
     private static short ToAxis(float value) => (short)Math.Clamp(value * short.MaxValue, short.MinValue, short.MaxValue);
+}
+
+/// <summary>
+/// The control names the virtual Xbox pad understands, as plain strings. Kept apart from XboxOutput so layouts,
+/// the editor and tests can use them without loading the ViGEm library, which only loads on Windows.
+/// </summary>
+public static class XboxControls
+{
+    public static IReadOnlyList<string> Buttons { get; } = Array.AsReadOnly(new[]
+    {
+        "A", "B", "X", "Y", "LB", "RB", "LS", "RS", "Start", "Back", "Guide", "Up", "Down", "Left", "Right",
+    });
+
+    /// <summary>Buttons, then LT/RT, the two sticks (for Move), and the eight "Stick.Direction" presses.</summary>
+    public static IReadOnlyList<string> All { get; } = Buttons
+        .Concat(new[] { "LT", "RT", "LeftStick", "RightStick" })
+        .Concat(new[] { "Left", "Right" }.SelectMany(s => new[] { "Up", "Down", "Left", "Right" }.Select(d => $"{s}Stick.{d}")))
+        .ToList()
+        .AsReadOnly();
 }

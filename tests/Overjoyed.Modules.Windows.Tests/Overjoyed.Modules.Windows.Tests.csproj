@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for the Windows modules: their names and lists, and the bundled layouts. Nothing here calls Windows or
+       a driver, so it runs on any OS (dotnet test). The [WindowsFact] tests load the ViGEm library and are
+       skipped off Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <ProjectReference Include="..\..\src\Overjoyed.Core\Overjoyed.Core.csproj" />
+    <ProjectReference Include="..\..\src\Overjoyed.Modules.Windows\Overjoyed.Modules.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same layout files the app ships with, copied next to the tests. -->
+    <None Include="..\..\layouts\*.json" LinkBase="layouts" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -2,26 +2,13 @@
 
 Every task is **real app code** with a spec and the tests it should pass.
 
-- **B1 and B3–B5 live in `Overjoyed.Core`.** They work on any OS (Mac is fine) and offline once packages are restored, so they suit short sessions while traveling.
+- **B3–B5 live in `Overjoyed.Core`.** They work on any OS (Mac is fine) and offline once packages are restored, so they suit short sessions while traveling.
 - **B2 needs Windows** and a controller.
 
-Do them in order and stop whenever you run out of time. Each one is independent: one branch, one PR.
+Do them in order and stop whenever you run out of time. Each one is independent: push it straight to `main` once its tests pass.
 
 Before you start (B0, ~1 h): clone, read `README.md` and `src/Overjoyed.Core/Modules.cs`, then run
-`dotnet test tests/Overjoyed.Core.Tests`.
-
----
-
-## B1. Continuous integration (~1 h, any OS) · by Dec 18
-
-**Why:** every PR should prove it builds and passes the tests. Right now nobody can tell without running it locally.
-
-**Do:** add `.github/workflows/ci.yml`:
-- Run on `push` to `main` and on every `pull_request`.
-- `runs-on: windows-latest`, because the app and Windows modules only build on Windows.
-- Steps: `actions/checkout`, `actions/setup-dotnet` with `dotnet-version: 10.0.x`, `dotnet build Overjoyed.slnx -c Release`, `dotnet test Overjoyed.slnx -c Release --no-build`.
-
-**Done when:** your PR shows a check. If it's red because the scaffold doesn't compile yet, that's useful: tell A, who's fixing that in A1.
+`dotnet test Overjoyed.slnx`. It works on a Mac too: a few Windows-only tests show as skipped.
 
 ---
 
@@ -39,7 +26,7 @@ Before you start (B0, ~1 h): clone, read `README.md` and `src/Overjoyed.Core/Mod
 (e.g. `ButtonDiff`) and unit-test it. Test the rest by hand: press A on a real pad and check that the Notepad layout fires.
 
 **Watch out:** our own `XboxOutput` creates a virtual pad that XInput also sees. Read a user-chosen slot (default 0)
-and note in the PR which slot the virtual pad landed on.
+and note in the commit message which slot the virtual pad landed on.
 
 ---
 
@@ -126,4 +113,6 @@ A will call it from `MainWindow` before starting and show the problems in the st
 
 An xUnit test project, `tests/Overjoyed.App.Tests`, that opens `MainWindow` on an STA thread and scans it with **Axe.Windows**
 (the engine behind Accessibility Insights). The test fails if any control has no accessible name or other errors.
-Add it to CI.
+
+It can only run on Windows, so mark each test `[WindowsFact]` (see `tests/Overjoyed.Modules.Windows.Tests`) so it's
+skipped elsewhere. `dotnet test Overjoyed.slnx` has to stay green on a Mac, because that's the rule for pushing to `main`.
