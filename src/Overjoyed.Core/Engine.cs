@@ -13,17 +13,31 @@ public sealed class Engine
 
     // Outputs currently held down, so we can always release them (no stuck keys!).
     private readonly HashSet<(string Output, string Control)> _held = new();
+    // Sticks (and the like) currently pushed away from the centre, so a layout switch or Stop can centre them.
+    private readonly HashSet<(string Output, string Control)> _moved = new();
+    // Tap presses waiting for their release (see TapTime).
+    private readonly Dictionary<(string Output, string Control), ITimer> _taps = new();
     private readonly object _lock = new();
+    private readonly TimeProvider _time;
 
     private Layout _layout = Layout.Empty;
     private bool _running;
 
-    public Engine(IEnumerable<IInputModule> inputs, IEnumerable<IOutputModule> outputs, IEnumerable<IProcessor>? processors = null)
+    /// <param name="time">The clock for Tap releases. Tests pass a FakeTimeProvider; null = the system clock.</param>
+    public Engine(IEnumerable<IInputModule> inputs, IEnumerable<IOutputModule> outputs, IEnumerable<IProcessor>? processors = null,
+        TimeProvider? time = null)
     {
         _inputs = inputs.ToList();
         _outputs = outputs.ToDictionary(o => o.Id, StringComparer.OrdinalIgnoreCase);
         _processors = processors?.ToList() ?? new List<IProcessor>();
+        _time = time ?? TimeProvider.System;
     }
+
+    /// <summary>
+    /// How long a Tap holds its output down. Games (and XInput) read the state once a frame, so a press that's
+    /// released at once is usually never seen: 50 ms covers 3 frames at 60 fps.
+    /// </summary>
+    public TimeSpan TapTime { get; init; } = TimeSpan.FromMilliseconds(50);
 
     /// <summary>Human-readable messages (problems, status). Show these in the UI.</summary>
     public event Action<string>? Log;
@@ -74,18 +88,24 @@ public sealed class Engine
     public void Stop()
     {
         if (!_running) return;
-
-        foreach (var input in _inputs)
+        try
         {
-            input.SignalRaised -= Handle;
-            input.Stop();
+            foreach (var input in _inputs)
+            {
+                input.SignalRaised -= Handle;
+                Safely(input.Stop, $"Stopping {input.DisplayName}");
+            }
+
+            lock (_lock) ReleaseAll();
+
+            // One output failing to stop (e.g. the virtual pad's driver went away) mustn't keep the others running.
+            foreach (var output in _startedOutputs) Safely(output.Stop, $"Stopping {output.DisplayName}");
         }
-
-        lock (_lock) ReleaseAll();
-
-        foreach (var output in _startedOutputs) output.Stop();
-        _startedOutputs.Clear();
-        _running = false;
+        finally
+        {
+            _startedOutputs.Clear();
+            _running = false;
+        }
     }
 
     /// <summary>Process one signal. Public so tests (and future modules) can call it directly.</summary>
@@ -102,8 +122,10 @@ public sealed class Engine
 
             foreach (var binding in _layout.Bindings)
             {
+                // One output failing (e.g. the virtual pad's driver went away) mustn't skip the other bindings, or
+                // throw into the input's thread (the UI, or a dwell timer).
                 if (string.Equals(binding.Trigger, current.TriggerId, StringComparison.OrdinalIgnoreCase))
-                    Apply(binding, current);
+                    Safely(() => Apply(binding, current), $"{binding.Output} {binding.Control}");
             }
         }
     }
@@ -120,7 +142,10 @@ public sealed class Engine
         switch (signal.Kind)
         {
             case SignalKind.Move:
-                output.Move(binding.Control, signal.X * binding.Scale, signal.Y * binding.Scale);
+                float x = signal.X * binding.Scale, y = signal.Y * binding.Scale;
+                if (x == 0 && y == 0) _moved.Remove(key);
+                else _moved.Add(key);
+                output.Move(binding.Control, x, y);
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Hold:
@@ -128,8 +153,16 @@ public sealed class Engine
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Tap:
+                // A tap still waiting for its release is let go first, so a quick second tap is a second press.
+                if (_taps.Remove(key, out var waiting))
+                {
+                    waiting.Dispose();
+                    output.Release(binding.Control);
+                }
                 output.Press(binding.Control);
-                output.Release(binding.Control);
+                ITimer? timer = null;
+                timer = _time.CreateTimer(_ => EndTap(key, timer!), null, TapTime, Timeout.InfiniteTimeSpan);
+                _taps[key] = timer;
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Toggle:
@@ -145,13 +178,60 @@ public sealed class Engine
         }
     }
 
+    // A tap's time is up (on a timer thread). Only if it's still the current tap for that control: a newer tap, a
+    // layout switch or Stop may have released it already.
+    private void EndTap((string Output, string Control) key, ITimer timer)
+    {
+        lock (_lock)
+        {
+            if (!_taps.TryGetValue(key, out var current) || !ReferenceEquals(current, timer)) return;
+            _taps.Remove(key);
+            timer.Dispose();
+            if (_outputs.TryGetValue(key.Output, out var output))
+                Safely(() => output.Release(key.Control), $"{key.Output} {key.Control}");
+        }
+    }
+
+    // Let go of everything: held and toggled controls, taps still down, and sticks away from the centre. Called with
+    // the lock held. The lists are emptied first and each control is released on its own, so one output that throws
+    // can't leave the others stuck, or make every later Stop and layout switch throw again.
     private void ReleaseAll()
     {
-        foreach (var (outputId, control) in _held)
+        var held = _held.ToList();
+        var taps = _taps.ToList();
+        var moved = _moved.ToList();
+        _held.Clear();
+        _taps.Clear();
+        _moved.Clear();
+
+        foreach (var (key, timer) in taps)
+        {
+            timer.Dispose();
+            if (!held.Contains(key)) held.Add(key);
+        }
+        foreach (var (outputId, control) in held)
         {
             if (_outputs.TryGetValue(outputId, out var output))
-                output.Release(control);
+                Safely(() => output.Release(control), $"{outputId} {control}");
         }
-        _held.Clear();
+        foreach (var (outputId, control) in moved)
+        {
+            if (_outputs.TryGetValue(outputId, out var output))
+                Safely(() => output.Move(control, 0, 0), $"{outputId} {control}");
+        }
+    }
+
+    // Run a call to a module; if it throws, say so in the Log instead of passing the exception on.
+    private void Safely(Action call, string what)
+    {
+        try
+        {
+            call();
+        }
+        catch (Exception ex)
+        {
+            try { Log?.Invoke($"{what} failed: {ex.Message}"); }
+            catch (Exception) { /* a Log handler that throws can't be helped */ }
+        }
     }
 }
