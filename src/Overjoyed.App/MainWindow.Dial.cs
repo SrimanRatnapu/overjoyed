@@ -25,8 +25,9 @@ public partial class MainWindow
     {
         _settings = _settingsStore.Load(out var problem);
 
-        // Theme: the saved one, or (never chosen) High contrast if Windows' high contrast is on, else Dark.
-        var theme = _settings.KnownTheme ?? (SystemParameters.HighContrast ? "HighContrast" : "Dark");
+        // Theme: High contrast while Windows' high contrast is on (as when it's turned on later, see
+        // MainWindow.HighContrast.cs; not saved as a choice), else the saved one, else Dark.
+        var theme = SystemParameters.HighContrast ? "HighContrast" : _settings.KnownTheme ?? "Dark";
         foreach (var item in ThemePicker.Items.OfType<ComboBoxItem>())
             item.IsSelected = Equals(item.Tag, theme);
         App.ApplyTheme(theme);
@@ -149,9 +150,7 @@ public partial class MainWindow
 
     private void PlaceOverlay()
     {
-        // Never bigger than the screen without the taskbar (a big dial on a small, scaled-up screen).
-        var area = WorkArea();
-        var size = Math.Min(_settings.DialSize, Math.Min(area.Width, area.Height));
+        var size = DialSizeOnScreen();
         var position = DialPosition(size);
         _overlay?.Place(position.Left, position.Top, size);
     }
@@ -159,7 +158,15 @@ public partial class MainWindow
     // Where the dial is (at its current size, or the given one): the saved place pulled back on screen, or the
     // default corner. The setting itself is kept, so the dial goes back to a second monitor once it's plugged in again.
     private DialPosition DialPosition(double? size = null) =>
-        DialPlacement.Place(_settings.DialLeft, _settings.DialTop, size ?? _settings.DialSize, WorkArea(), VisibleArea());
+        DialPlacement.Place(_settings.DialLeft, _settings.DialTop, size ?? DialSizeOnScreen(), WorkArea(), VisibleArea());
+
+    // The dial's size as drawn: the setting, but never bigger than the screen without the taskbar (a big dial on a
+    // small, scaled-up screen). Placing, nudging, dragging and the edge check all use this, so they agree.
+    private double DialSizeOnScreen()
+    {
+        var area = WorkArea();
+        return Math.Min(_settings.DialSize, Math.Min(area.Width, area.Height));
+    }
 
     // The primary screen minus the taskbar, in DIPs.
     private static ScreenRect WorkArea()
@@ -239,12 +246,12 @@ public partial class MainWindow
     }
 
     private void Nudge(double dx, double dy) =>
-        MoveDialTo(DialPlacement.Nudge(DialPosition(), dx, dy, _settings.DialSize, VisibleArea()));
+        MoveDialTo(DialPlacement.Nudge(DialPosition(), dx, dy, DialSizeOnScreen(), VisibleArea()));
 
     private void OnDialDragged()
     {
         if (_overlay is null) return;
-        MoveDialTo(DialPlacement.Clamp(new DialPosition(_overlay.Left, _overlay.Top), _settings.DialSize, VisibleArea()));
+        MoveDialTo(DialPlacement.Clamp(new DialPosition(_overlay.Left, _overlay.Top), DialSizeOnScreen(), VisibleArea()));
     }
 
     private void MoveDialTo(DialPosition position)
@@ -252,7 +259,7 @@ public partial class MainWindow
         Remember(s => (s.DialLeft, s.DialTop) = (position.Left, position.Top));
         PlaceOverlay();
 
-        var edge = DialPlacement.AtEdge(position, _settings.DialSize, VisibleArea()) ? " Edge of the screen." : "";
+        var edge = DialPlacement.AtEdge(position, DialSizeOnScreen(), VisibleArea()) ? " Edge of the screen." : "";
         SetStatus($"Dial at {position.Left:0}, {position.Top:0}.{edge}");
     }
 }

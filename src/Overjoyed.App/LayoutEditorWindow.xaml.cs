@@ -73,6 +73,7 @@ public partial class LayoutEditorWindow : Window
         if (_entries.Count == 0)
         {
             Edit(null, new Layout { Name = "New layout" });
+            _draft.MarkSaved(); // opening and closing again shouldn't ask to save an untouched, empty layout
             SetStatus("There are no layouts yet, so this is a new one. Give it a name, add bindings, then press Save.");
         }
         else
@@ -93,6 +94,9 @@ public partial class LayoutEditorWindow : Window
         _draft = entry is not null
             ? new LayoutDraft(entry.Layout)
             : new LayoutDraft(newLayout ?? new Layout { Name = "" }, isNew: true);
+        // Nothing left to show (the last layout was deleted or discarded): an empty draft only counts as unsaved once
+        // it's edited, or closing would ask to save a layout with no name, which can't be saved.
+        if (entry is null && newLayout is null) _draft.MarkSaved();
 
         NameBox.Text = _draft.Name;
         GamesBox.Text = _draft.GamesText;
@@ -149,9 +153,13 @@ public partial class LayoutEditorWindow : Window
         var source = _original?.Layout ?? _draft.ToLayout();
         var copy = source.Clone();
         copy.Name = LayoutNames.MakeUnique($"{source.Name} (copy)", _entries.Select(x => x.Layout.Name));
+        // Two layouts for one game would leave auto-switch picking the first: the copy starts with no games.
+        var hadGames = copy.Games.Count > 0;
+        copy.Games.Clear();
         Edit(null, copy);
         FocusName();
-        SetStatus($"{copy.Name} is a copy of {source.Name}, not saved yet. Change what you like, then press Save.");
+        SetStatus($"{copy.Name} is a copy of {source.Name}, not saved yet. Change what you like, then press Save." +
+                  (hadGames ? " Its games list is empty, so auto-switch keeps using the original until you add them." : ""));
     }
 
     private void Delete_Click(object sender, RoutedEventArgs e)

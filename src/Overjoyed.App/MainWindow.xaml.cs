@@ -43,9 +43,14 @@ public partial class MainWindow : Window
         var outputs = AppModules.CreateOutputs();
 
         _engine = new Engine(inputs, outputs);
-        _engine.Log += message => Dispatcher.InvokeAsync(() => SetStatus(message));
+        // What the engine says while starting (its Log is raised right away, on this thread) goes into one message
+        // with "Running", e.g. that the Xbox output is unavailable. Later messages go to the status line as they come.
+        var startProblems = new List<string>();
+        _engine.Log += startProblems.Add;
         _engine.UseLayout(layout);
         _engine.Start();
+        _engine.Log -= startProblems.Add;
+        _engine.Log += message => Dispatcher.InvokeAsync(() => SetStatus(message));
 
         ShowOverlay();
 
@@ -53,7 +58,8 @@ public partial class MainWindow : Window
         LayoutPicker.IsEnabled = false;
         TestOutputs.IsEnabled = false; // the tester makes its own outputs: never two virtual pads at once
         EditLayouts.IsEnabled = false; // its Try it makes its own outputs too
-        SetStatus($"Running: {layout.Name}.");
+        SetStatus(string.Join(" ", startProblems.Where(m => !m.StartsWith("Layout:", StringComparison.Ordinal))
+            .Prepend($"Running: {layout.Name}.")));
         UpdateAutoSwitch();
     }
 
