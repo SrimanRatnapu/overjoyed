@@ -46,7 +46,12 @@ public partial class MainWindow
         DwellPicker.SelectedIndex = AppSettings.DwellChoices.ToList().IndexOf(_settings.DwellMilliseconds);
         _dial.DwellTime = _settings.DwellTime;
 
+        // Auto-switch (A4, MainWindow.AutoSwitch.cs). Safe before Start: its handler does nothing while stopped.
+        AutoSwitch.IsChecked = _settings.AutoSwitch;
+
         // Only now listen for changes, so putting the saved values in doesn't count as one.
+        AutoSwitch.Checked += (_, _) => Remember(s => s.AutoSwitch = true);
+        AutoSwitch.Unchecked += (_, _) => Remember(s => s.AutoSwitch = false);
         ThemePicker.SelectionChanged += (_, _) =>
         {
             if (ThemePicker.SelectedItem is ComboBoxItem { Tag: string chosen }) Remember(s => s.Theme = chosen);
