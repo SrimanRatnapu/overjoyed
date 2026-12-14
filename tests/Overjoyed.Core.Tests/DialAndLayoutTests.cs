@@ -103,9 +103,10 @@ public class LayoutTests
         try
         {
             Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, "broken.json"), """{ "name": "Broken", "bindngs": [] }""");
+            var path = Path.Combine(folder, "broken.json");
+            File.WriteAllText(path, """{ "name": "Broken", "bindngs": [] }""");
 
-            var ex = Assert.Throws<InvalidDataException>(() => new LayoutStore(folder).LoadAll());
+            var ex = Assert.Throws<InvalidDataException>(() => LayoutStore.Load(path));
 
             Assert.StartsWith("broken.json: ", ex.Message);
             Assert.Contains("bindngs", ex.Message);
@@ -143,9 +144,9 @@ public class LayoutTests
         try
         {
             var store = new LayoutStore(folder);
-            store.Save(new Layout { Name = "My Game: Hard Mode" });
+            store.Save(new Layout { Name = "My Game: Hard Mode" }, original: null);
 
-            Assert.Equal("My Game: Hard Mode", Assert.Single(store.LoadAll()).Name);
+            Assert.Equal("My Game: Hard Mode", Assert.Single(store.LoadAll().Layouts).Name);
         }
         finally
         {
@@ -161,8 +162,9 @@ public class LayoutTests
         while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "layouts"))) dir = dir.Parent;
         Assert.NotNull(dir);
 
-        var layouts = new LayoutStore(Path.Combine(dir!.FullName, "layouts")).LoadAll();
+        var result = new LayoutStore(Path.Combine(dir!.FullName, "layouts")).LoadAll();
 
-        Assert.NotEmpty(layouts);
+        Assert.Empty(result.Problems);
+        Assert.NotEmpty(result.Layouts);
     }
 }

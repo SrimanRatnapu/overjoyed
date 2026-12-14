@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
 using Overjoyed.Core;
 using Overjoyed.Modules.Windows;
 
@@ -20,12 +19,6 @@ public partial class OutputTesterWindow : Window
     private readonly Dictionary<IOutputModule, string> _unavailable = new();
     private readonly OutputTester _tester = new(TimeProvider.System);
 
-    // True while the tester is driving an output. Only used for text input (WM_CHAR), which doesn't carry our tag:
-    // keys and clicks are recognised by InjectedInput's tag instead. Each try gets a number, so a late "off" from an
-    // earlier try can't switch this off for the current one.
-    private volatile bool _sending;
-    private int _sendingGeneration;
-
     public OutputTesterWindow(Window owner, Slider textSize)
     {
         InitializeComponent();
@@ -33,31 +26,9 @@ public partial class OutputTesterWindow : Window
         SetBinding(FontSizeProperty, new System.Windows.Data.Binding(nameof(Slider.Value)) { Source = textSize });
 
         _tester.Status += message => Dispatcher.InvokeAsync(() => SetStatus(message));
-        _tester.SendingChanged += sending =>
-        {
-            if (sending)
-            {
-                Interlocked.Increment(ref _sendingGeneration);
-                _sending = true;
-            }
-            else
-            {
-                // Background priority runs after input that's already queued, so the last character is still ignored.
-                var generation = Volatile.Read(ref _sendingGeneration);
-                Dispatcher.InvokeAsync(() =>
-                {
-                    if (Volatile.Read(ref _sendingGeneration) == generation) _sending = false;
-                }, DispatcherPriority.Background);
-            }
-        };
-
         // Ignore the keys and clicks the tester itself sends into this window, so they can't press Try it again or
         // close it. The user's own input always gets through, so Stop (Alt+P) and Esc work mid-try.
-        PreviewKeyDown += IgnoreOurOwnInput;
-        PreviewKeyUp += IgnoreOurOwnInput;
-        PreviewMouseDown += IgnoreOurOwnInput;
-        PreviewMouseUp += IgnoreOurOwnInput;
-        PreviewTextInput += (_, e) => { if (_sending) e.Handled = true; }; // see _sending
+        OwnInputFilter.Attach(this, _tester);
 
         Loaded += (_, _) => StartOutputs();
         Closed += (_, _) => StopOutputs();
@@ -126,11 +97,6 @@ public partial class OutputTesterWindow : Window
     }
 
     private void Stop_Click(object sender, RoutedEventArgs e) => _tester.Stop();
-
-    private static void IgnoreOurOwnInput(object sender, RoutedEventArgs e)
-    {
-        if (InjectedInput.IsCurrentMessageOurs()) e.Handled = true;
-    }
 
     private void SetStatus(string message)
     {

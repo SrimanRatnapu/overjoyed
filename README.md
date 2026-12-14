@@ -33,7 +33,7 @@ buttons when you stop or switch layouts, so nothing gets stuck.
 | `src/Overjoyed.App` | The settings window and the on-screen dial (WPF) | Windows |
 | `tests/Overjoyed.Core.Tests` | Unit tests for Core | Any OS |
 | `tests/Overjoyed.Modules.Windows.Tests` | Checks the Windows modules' names and the bundled layouts | Any OS (a few tests need Windows) |
-| `layouts/` | Layout files (JSON, comments allowed; a misspelled property is an error) | |
+| `layouts/` | The sample layouts that ship with the app (JSON, comments allowed; a misspelled property is an error). Your own layouts live in `%AppData%\Overjoyed\layouts` | |
 | `docs/` | Stack decision, the winter-break work split, Person B's task specs, Person A's plan | |
 
 ## Getting started (Windows)
@@ -53,6 +53,7 @@ buttons when you stop or switch layouts, so nothing gets stuck.
 6. To change the dial, use the **Dial** section of the main window: *Dial size*, *Move dial* (then the arrow keys
    move it, or drag it with the mouse; Esc to finish) and *Dwell time* (a slice only presses after the pointer has
    stayed on it that long). These, the theme and the text size are saved in `%AppData%\Overjoyed\settings.json`.
+7. To make or change a layout without editing JSON, press **Edit layouts…** (Alt+E, only while stopped).
 
 **On Mac/Linux** the whole solution builds and the tests run too (`dotnet build Overjoyed.slnx`,
 `dotnet test Overjoyed.slnx`). The app itself only runs on Windows, and the few tests that load the ViGEm library
@@ -61,13 +62,26 @@ show as skipped.
 > Status: the whole solution compiles with no warnings and the tests pass, checked on Linux.
 > **It has not run on Windows yet.** Step 1 for whoever runs it first: do steps 1–4 above and tick this off.
 
+## Where layouts are saved
+
+- **Your layouts:** `%AppData%\Overjoyed\layouts` (e.g. `C:\Users\you\AppData\Roaming\Overjoyed\layouts`).
+  Every save from the layout editor goes here, so it survives rebuilds and reinstalls.
+- **Samples:** the `layouts/` folder of this repo, copied next to the app. They are never changed.
+- Changing a sample saves your own copy with the same file name, which then replaces the sample in the list.
+  Delete your copy and the sample comes back. Samples themselves can't be deleted.
+- A file that can't be read (a typo in hand-edited JSON) is named in the status line; the other layouts still load.
+
 ## Adding a module
 
 1. Create a class that implements `IInputModule` or `IOutputModule` (see `src/Overjoyed.Core/Modules.cs`).
-   Use `KeyboardOutput` or `DialInput` as a small example. If some of an output's controls only react to Move
-   (a stick, a cursor), also implement `IHasMoveControls`.
-2. Add it to the `inputs` list in `MainWindow.StartEngine()` or the outputs in `AppModules.CreateOutputs()`, and to the same lists in
-   `tests/Overjoyed.Modules.Windows.Tests/BundledLayoutTests.cs` (which checks the bundled layouts).
+   Use `KeyboardOutput` or `DialInput` as a small example. Two optional extras in `src/Overjoyed.Core/MoveControls.cs`
+   tell sticks apart from presses:
+   - an output whose controls only react to Move (a stick, a cursor) also implements `IHasMoveControls`;
+   - an input whose triggers send Move signals (a stick) also implements `IHasMoveTriggers`.
+
+   The layout editor uses them to offer a stick only stick controls, and a press only the others.
+2. Add it to `AppModules.CreateInputs()` or `AppModules.CreateOutputs()` (in `src/Overjoyed.App/AppModules.cs`), and to
+   the same lists in `tests/Overjoyed.Modules.Windows.Tests/BundledLayoutTests.cs` (which checks the bundled layouts).
 3. Use its id in a layout file, e.g. `"output": "myModule", "control": "Fire"`.
 
 Put any logic that doesn't need Windows (maths, state) in `Overjoyed.Core` and test it there.

@@ -9,7 +9,8 @@ namespace Overjoyed.App;
 
 public partial class MainWindow : Window
 {
-    private readonly LayoutStore _store = new(Path.Combine(AppContext.BaseDirectory, "layouts"));
+    // The user's layouts (%AppData%\Overjoyed\layouts, where every save goes) plus the samples next to the app.
+    private readonly LayoutStore _store = new(LayoutStore.DefaultUserFolder, Path.Combine(AppContext.BaseDirectory, "layouts"));
     private readonly DialInput _dial = new();
     private Engine? _engine;
     private OverlayWindow? _overlay;
@@ -20,21 +21,6 @@ public partial class MainWindow : Window
         LoadSettings();
         LoadLayouts();
         Closed += (_, _) => StopEngine();
-    }
-
-    private void LoadLayouts()
-    {
-        try
-        {
-            var layouts = _store.LoadAll();
-            LayoutPicker.ItemsSource = layouts;
-            LayoutPicker.SelectedIndex = layouts.Count > 0 ? 0 : -1;
-            if (layouts.Count == 0) SetStatus($"No layouts found in {_store.Folder}.");
-        }
-        catch (Exception ex)
-        {
-            SetStatus($"Could not load layouts: {ex.Message}");
-        }
     }
 
     private void StartStop_Click(object sender, RoutedEventArgs e)
@@ -51,8 +37,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Every module the app knows about. Adding a module = adding it to one of these lists.
-        var inputs = new IInputModule[] { _dial, new GamepadInput() };
+        // Every module the app knows about. Adding a module = adding it to one of the lists in AppModules.
+        var inputs = AppModules.CreateInputs(_dial);
         var outputs = AppModules.CreateOutputs();
 
         _engine = new Engine(inputs, outputs);
@@ -65,6 +51,7 @@ public partial class MainWindow : Window
         StartStop.Content = "_Stop";
         LayoutPicker.IsEnabled = false;
         TestOutputs.IsEnabled = false; // the tester makes its own outputs: never two virtual pads at once
+        EditLayouts.IsEnabled = false; // its Try it makes its own outputs too
         SetStatus($"Running: {layout.Name}.");
         UpdateAutoSwitch();
     }
@@ -79,6 +66,7 @@ public partial class MainWindow : Window
         StartStop.Content = "_Start";
         LayoutPicker.IsEnabled = true;
         TestOutputs.IsEnabled = true;
+        EditLayouts.IsEnabled = true;
         SetStatus("Stopped.");
     }
 

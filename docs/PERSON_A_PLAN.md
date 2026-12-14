@@ -180,22 +180,52 @@ Nothing here changes the interfaces in `Modules.cs`.
 
 ## A6. Simple layout editor · Dec 29 – Jan 1
 
-**Claude**
-- **Fix found while planning:** layouts load from, and would save to, the app's own folder. That folder is
-  read-only under Program Files and gets wiped on rebuild.
-  - Change: user layouts go in `%AppData%\Overjoyed\layouts`, and the bundled samples load alongside them.
-  - Saving a renamed layout should also remove the old file.
-- **Editor:** in the main window, not a separate app.
-  - A list of the layout's bindings, plus a form below it: Trigger, Output, Control, Behavior and Scale.
-    The dropdowns are filled from the modules' `Triggers`/`Controls`, so typos are impossible.
-  - Buttons: Add, Update, Remove, *Try it* (from A2), Save, and Save as new. Fields for the name and the
-    game process names.
-  - Uses a ListBox and normal fields, not a DataGrid: DataGrid is hard to use with the keyboard and Narrator.
-  - Editing is disabled while the engine is running.
-- The list operations and checks live in Core, with tests.
+**Claude** (done Dec 14)
+- **Layouts folder fix.** Layouts used to load from the app's own folder, which is read-only under Program Files and
+  wiped on rebuild.
+  - Your layouts now live in `%AppData%\Overjoyed\layouts`, and every save goes there. The bundled samples next to
+    the app still load.
+  - A user file with the same file name overrides the sample, so changing a sample saves your own copy. Deleting
+    that copy brings the sample back. Samples can't be deleted.
+  - Renaming a layout moves it to a file named after its new name and removes the old file. Saving never overwrites
+    another layout's file, and a new layout can't take a sample's file name.
+  - A broken file no longer stops the others loading: the main window names it in the status line.
+  - This is all `LayoutStore` in Core, tested with temporary folders.
+- **Editor model in Core, unit-tested.**
+  - `LayoutDraft` works on a copy of the layout. It has the name, the games as "notepad, ShotgunKing" text (trimmed,
+    `.exe` dropped, no repeats), and Add / Update / Remove / Move up / Move down.
+  - It knows whether anything changed, and lists the checks before saving: no empty name, no name another layout
+    uses (any letter case), scale above 0, and no two bindings with the same trigger, output and control.
+  - `LayoutEditorOptions` fills the dropdowns from the real modules. A stick trigger only gets controls that react to
+    Move, and a press only gets the others.
+  - Inputs now say which triggers are sticks: the new optional `IHasMoveTriggers` (next to `IHasMoveControls`),
+    implemented by `GamepadInput`. `BundledLayoutTests` uses it instead of its own list.
+- **Edit layouts… window** (Alt+E in the main window, only while stopped).
+  - **Change from the plan:** a separate window (like Test outputs) instead of an editor inside the main window. That
+    keeps the main window short at big text sizes, and the main window's code stays small.
+  - Contents: pick a layout, plus New, Duplicate and Delete. Then the Name and Games fields, and the bindings list
+    (rows read like "1. dial.north → keyboard W, Tap").
+  - Below that, a form with Trigger, Output, Control, Behavior and Scale, and the buttons Add, Update, Remove,
+    Move up, Move down, Try it, Save and Close.
+  - Try it reuses the output tester. Keyboard and mouse wait 3 seconds, so you can switch programs. The editor's own
+    outputs start on the first Try, and its own keys and clicks are ignored, like in Test outputs.
+  - Keys: Enter in the form adds the binding, Delete in the list removes one, Ctrl+S saves and Esc closes.
+    Unsaved changes ask Yes / No / Cancel.
+  - Problems show in a live status line. After the editor closes, the main window reloads the layouts and keeps
+    your layout, following a rename.
+  - Added a themed TextBox style.
 
 **You**
-- With the keyboard only, make a new layout from scratch, save it, restart the app, and play with it.
+- Keyboard only, no mouse:
+  - Alt+E. Press New, name the layout, type `notepad` in Games, and add 4 dial bindings with the form
+    (Enter adds).
+  - Save, close, restart the app, pick your layout and play it in Notepad.
+- Change the *Keyboard test* sample and save it. Delete it in the editor: the original sample should come back.
+- Check that the files appear in `%AppData%\Overjoyed\layouts`, and that nothing in the app's folder changed.
+- Rename a layout and save: the old file is gone. Close with unsaved changes: you get Yes / No / Cancel.
+- Try it with a keyboard key (switch to Notepad within 3 s) and with an Xbox stick (`joy.cpl`).
+- Narrator: the list rows, the fields and the status line are read. Then try all three themes and 36 pt text.
+- Break a file in the AppData folder by hand: the main window names it, and the other layouts still load.
 
 ---
 

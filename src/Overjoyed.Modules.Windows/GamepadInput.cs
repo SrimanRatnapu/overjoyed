@@ -18,7 +18,7 @@ namespace Overjoyed.Modules.Windows;
 ///      otherwise the app reads its own output and loops.
 ///   6. Put the pure math (dead zone, stick scaling) in Overjoyed.Core so it can be unit-tested.
 /// </summary>
-public sealed class GamepadInput : IInputModule
+public sealed class GamepadInput : IInputModule, IHasMoveTriggers
 {
     public string Id => "gamepad";
     public string DisplayName => "Gamepad / Quadstick";
@@ -28,6 +28,9 @@ public sealed class GamepadInput : IInputModule
         "A", "B", "X", "Y", "LB", "RB", "LS", "RS", "Start", "Back", "Up", "Down", "Left", "Right",
         "LT", "RT", "LeftStick", "RightStick",
     }.Select(name => $"gamepad.{name}").ToList();
+
+    /// <summary>The sticks send Move signals; everything else (LT and RT too) presses and releases.</summary>
+    public IReadOnlyList<string> MoveTriggers { get; } = new[] { "gamepad.LeftStick", "gamepad.RightStick" };
 
 #pragma warning disable CS0067 // not raised yet: TODO above
     public event Action<Signal>? SignalRaised;

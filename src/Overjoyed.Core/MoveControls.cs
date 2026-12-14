@@ -9,3 +9,14 @@ public interface IHasMoveControls
 {
     IReadOnlyList<string> MoveControls { get; }
 }
+
+/// <summary>
+/// Optional extra for an input module: which of its Triggers send Move signals (a stick, a gaze point) rather than
+/// Press/Release. The layout editor uses it to offer a stick only the controls that react to Move (IHasMoveControls),
+/// and a press only the others. Modules that don't implement it are treated as presses only.
+/// </summary>
+public interface IHasMoveTriggers
+{
+    /// <summary>Full trigger ids, e.g. "gamepad.LeftStick". Each one is also in Triggers.</summary>
+    IReadOnlyList<string> MoveTriggers { get; }
+}

@@ -10,15 +10,16 @@ namespace Overjoyed.Modules.Windows.Tests;
 /// </summary>
 public class BundledLayoutTests
 {
-    // The same modules the app uses (inputs in MainWindow.StartEngine(), outputs in AppModules.CreateOutputs()):
+    // The same modules the app uses (AppModules.CreateInputs() and CreateOutputs()):
     // add new modules here too (see "Adding a module" in the README). None of them touches Windows until Start(), except that
     // XboxOutput can't even be created off Windows (it loads the ViGEm library), so it's stood in for by its names.
-    private static readonly IInputModule[] Inputs = { new DialInput(), new GamepadInput() };
-    private static readonly IOutputModule[] Outputs = { new KeyboardOutput(), new MouseOutput(), new NamesOnlyOutput("xbox", XboxControls.All, XboxControls.Sticks) };
+    internal static readonly IInputModule[] Inputs = { new DialInput(), new GamepadInput() };
+    internal static readonly IOutputModule[] Outputs = { new KeyboardOutput(), new MouseOutput(), new NamesOnlyOutput("xbox", XboxControls.All, XboxControls.Sticks) };
 
-    // Triggers that send Move signals. A Move can only drive a control the output lists in IHasMoveControls, and a
-    // press can't drive those. Keep in step with GamepadInput.
-    private static readonly HashSet<string> MoveTriggers = new(StringComparer.OrdinalIgnoreCase) { "gamepad.LeftStick", "gamepad.RightStick" };
+    // Triggers that send Move signals (the inputs list them in IHasMoveTriggers). A Move can only drive a control the
+    // output lists in IHasMoveControls, and a press can't drive those.
+    private static readonly HashSet<string> MoveTriggers =
+        Inputs.OfType<IHasMoveTriggers>().SelectMany(i => i.MoveTriggers).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     public static TheoryData<string> LayoutFiles()
     {
@@ -73,19 +74,19 @@ public class BundledLayoutTests
 
     // The csproj copies the repo's layouts/ next to the tests.
     private static string LayoutsFolder() => Path.Combine(AppContext.BaseDirectory, "layouts");
+}
 
-    /// <summary>An output that only has an id and control names: enough to check a layout's bindings.</summary>
-    private sealed class NamesOnlyOutput(string id, IReadOnlyList<string> controls, IReadOnlyList<string> moveControls)
-        : IOutputModule, IHasMoveControls
-    {
-        public string Id => id;
-        public string DisplayName => id;
-        public IReadOnlyList<string> Controls => controls;
-        public IReadOnlyList<string> MoveControls => moveControls;
-        public void Start() { }
-        public void Stop() { }
-        public void Press(string control) { }
-        public void Release(string control) { }
-        public void Move(string control, float x, float y) { }
-    }
+/// <summary>An output that only has an id and control names: enough to check a layout's bindings.</summary>
+internal sealed class NamesOnlyOutput(string id, IReadOnlyList<string> controls, IReadOnlyList<string> moveControls)
+    : IOutputModule, IHasMoveControls
+{
+    public string Id => id;
+    public string DisplayName => id;
+    public IReadOnlyList<string> Controls => controls;
+    public IReadOnlyList<string> MoveControls => moveControls;
+    public void Start() { }
+    public void Stop() { }
+    public void Press(string control) { }
+    public void Release(string control) { }
+    public void Move(string control, float x, float y) { }
 }

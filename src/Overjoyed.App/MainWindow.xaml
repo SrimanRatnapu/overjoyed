@@ -32,6 +32,8 @@
       <Button x:Name="StartStop" Content="_Start" Margin="0,16,0,0" Click="StartStop_Click" />
       <Button x:Name="TestOutputs" Content="Test _outputs…" Margin="0,8,0,0" Click="TestOutputs_Click"
               ToolTip="Try each key, mouse button and Xbox control by hand. Only while stopped." />
+      <Button x:Name="EditLayouts" Content="_Edit layouts…" Margin="0,8,0,0" Click="EditLayouts_Click"
+              ToolTip="Make, change and delete layouts. Only while stopped." />
 
       <Label Content="_Theme" Target="{Binding ElementName=ThemePicker}" />
       <ComboBox x:Name="ThemePicker" SelectionChanged="ThemePicker_SelectionChanged">
