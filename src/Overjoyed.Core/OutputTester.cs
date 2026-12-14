@@ -6,7 +6,7 @@ namespace Overjoyed.Core;
 /// Tries one control on an output so a person can check it by hand: a button or key is held for HoldTime,
 /// a stick (or cursor) is pushed up, right, down and left for StepTime each, then centred.
 /// Whatever it presses it always releases, even when stopped early or when another try starts.
-/// Used by the "Test outputs" window, and later by the layout editor's "Try it" button.
+/// Used by the "Test outputs" window and the layout editor's "Try it" button.
 ///
 /// How it works: a try is a list of steps (Steps below) that pauses between them; a timer runs the next step.
 /// Stopping disposes the list, which runs its finally blocks: that's what releases the key or centres the stick,

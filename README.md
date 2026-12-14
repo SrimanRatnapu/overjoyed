@@ -47,12 +47,13 @@ buttons when you stop or switch layouts, so nothing gets stuck.
    dotnet build Overjoyed.slnx
    dotnet test Overjoyed.slnx
    ```
-4. Run `src/Overjoyed.App` (F5 in Visual Studio). Pick **Keyboard test (Notepad)**, press Start,
+4. Run `src/Overjoyed.App` (in Visual Studio, set Overjoyed.App as the startup project, then F5). Pick **Keyboard test (Notepad)**, press Start,
    open Notepad, and hover the dial in the bottom-right corner. You should see W/D/S/A typed.
 5. To check each output by hand, press **Test outputs…** and follow [docs/OUTPUT_CHECKLIST.md](docs/OUTPUT_CHECKLIST.md).
 6. To change the dial, use the **Dial** section of the main window: *Dial size*, *Move dial* (then the arrow keys
    move it, or drag it with the mouse; Esc to finish) and *Dwell time* (a slice only presses after the pointer has
-   stayed on it that long). These, the theme and the text size are saved in `%AppData%\Overjoyed\settings.json`.
+   stayed on it that long). These, the theme, the text size and "Switch layouts automatically" are saved in
+   `%AppData%\Overjoyed\settings.json`.
 7. To make or change a layout without editing JSON, press **Edit layouts…** (Alt+E, only while stopped).
 
 **On Mac/Linux** the whole solution builds and the tests run too (`dotnet build Overjoyed.slnx`,
@@ -103,7 +104,8 @@ Put any logic that doesn't need Windows (maths, state) in `Overjoyed.Core` and t
   but not the name). Items in lists are read by their `ToString()`, so override it on anything a list shows.
 - **Colours only via theme brushes** (`{DynamicResource ...}`), never hard-coded. Every theme defines every brush.
 - **Text scales** (the Text size slider) and layouts must still fit at the largest size.
-- The dial never needs a precise click: hover works, and dwell is planned.
+- The dial never needs a precise click: hover works, dwell (Dwell time) waits before pressing, and short twitches
+  across a slice's edge are forgiven.
 - Check with **Narrator** and **Accessibility Insights for Windows** before pushing UI changes.
 
 ## Conventions

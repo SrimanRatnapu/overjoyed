@@ -104,8 +104,10 @@ This decides how the dial has to work in A3, so it's worth doing now rather than
 1. Open the tester (it connects the virtual pad), start Shotgun King, and set it to **windowed** or
    **borderless** mode.
 2. Try `A` and `LeftStick` with a 3-second wait while the game is in front. Does the game react to the virtual pad?
-3. Close the tester, press **Start** on the Keyboard test layout so the dial shows, switch to the game, and move the
-   real mouse over the dial. Write down:
+3. Close the tester. Untick **Switch layouts automatically** (Alt+U), so the app doesn't switch to the Shotgun King
+   layout, and make an empty layout in Edit layouts (New, a name, no bindings, Save), so hovering sends nothing to the
+   game. Pick it, press **Start** so the dial shows, switch to the game, and move the real mouse over the dial.
+   Write down:
    - [ ] Does the dial stay on top of the game?
    - [ ] Does the game **switch to mouse controls** (button prompts change, or a mouse cursor appears in the game)?
    - [ ] Does the game **lock the mouse** inside its window, so the pointer can't reach the dial?

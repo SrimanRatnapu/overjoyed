@@ -8,7 +8,7 @@ public enum Behavior
 {
     /// <summary>Output is held down while the trigger is active (default).</summary>
     Hold,
-    /// <summary>Output is pressed and released immediately, once per trigger press.</summary>
+    /// <summary>Output is pressed briefly (Engine.TapTime, 50 ms), once per trigger press.</summary>
     Tap,
     /// <summary>First trigger press holds the output down, the next one releases it.</summary>
     Toggle,

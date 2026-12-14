@@ -8,7 +8,8 @@
   <!--
     Accessibility rules for this window (keep them when adding things):
       * Every control is reachable with Tab and usable with the keyboard alone.
-      * Every input has a Label with Target= (Narrator reads it) and an _access key (Alt+letter).
+      * Every input has a Label with Target= and an _access key (Alt+letter), AND its own AutomationProperties.Name:
+        Label Target= gives the access key but not the name Narrator reads.
       * Colours only through DynamicResource, never hard-coded.
       * Text size follows the slider (FontSize is inherited), so don't set fixed FontSize on children.
   -->

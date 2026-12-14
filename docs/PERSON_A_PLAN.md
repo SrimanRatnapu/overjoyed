@@ -120,7 +120,7 @@ Nothing here changes the interfaces in `Modules.cs`.
 - **Focus test:** focus Notepad, then hover the dial, click it, and drag it in move mode. The caret must keep blinking
   in Notepad, and typing must still go there. Then repeat in Shotgun King.
 - With the keyboard only:
-  - Alt+Z and the arrow keys: the dial grows and shrinks.
+  - Start first (or turn on Move dial, so the dial shows), then Alt+Z and the arrow keys: the dial grows and shrinks.
   - Alt+M: the dial shows "Move". The arrow keys and Ctrl+arrow move it, and the status line says where it is.
     Esc ends move mode. Try it once before Start and once while running (hovering must not press anything).
 - Drag the dial in move mode.
@@ -150,7 +150,7 @@ Nothing here changes the interfaces in `Modules.cs`.
     in the status line, e.g. "Notepad is in front: Keyboard test (Notepad)."
   - Unticking stops it straight away; ticking it while running starts it.
   - Check boxes now follow the theme (big box, thick focus ring).
-  - The checkbox isn't saved yet: it gets wired to the settings file once that's on `main`.
+  - The checkbox is saved in the settings file (wired after the A3 merge).
 
 **You**
 - [ ] Pick **Shotgun King**, press Start, then click into Notepad: the layout picker and status switch to
@@ -169,6 +169,13 @@ Nothing here changes the interfaces in `Modules.cs`.
 **Status (Dec 14):** waiting. Nothing more to build until you've sent the game's mapping and process name (see the
 last section of [OUTPUT_CHECKLIST.md](OUTPUT_CHECKLIST.md)), and B's processors are on `main`. Auto-switch already
 ignores ".exe" and spaces in the games list, and the editor (A6) can make the layout without JSON.
+
+**Must decide for the dial to play the game (found by the bug hunt):** the dial has 4 slices, and the shipped
+Shotgun King layout uses all 4 for moving, so the dial alone can't shoot. Once the mapping is known, pick one:
+- let a layout choose 8 slices (diagonals plus up to 4 actions; needs a `dialSlices` setting in layouts, `DialInput`
+  and the dial drawing);
+- or play with dial + gamepad (the dial moves, the Quadstick shoots), which the demo already shows;
+- or put shooting on a dial slice and move with the gamepad.
 
 **You**
 - Find the process name: Task Manager → Details, without `.exe`.
@@ -231,9 +238,10 @@ ignores ".exe" and spaces in the games list, and the editor (A6) can make the la
 
 **You**
 - Keyboard only, no mouse:
-  - Alt+E. Press New, name the layout, type `notepad` in Games, and add 4 dial bindings with the form
-    (Enter adds).
-  - Save, close, restart the app, pick your layout and play it in Notepad.
+  - Alt+E. Press New, name the layout, leave Games empty (the *Keyboard test* sample already lists notepad, and
+    auto-switch would pick whichever comes first by name), and add 4 dial bindings with the form (Enter adds).
+  - Save, close, restart the app, pick your layout, untick "Switch layouts automatically" (Alt+U), Start, and play it
+    in Notepad.
 - Change the *Keyboard test* sample and save it. Delete it in the editor: the original sample should come back.
 - Check that the files appear in `%AppData%\Overjoyed\layouts`, and that nothing in the app's folder changed.
 - Rename a layout and save: the old file is gone. Close with unsaved changes: you get Yes / No / Cancel.

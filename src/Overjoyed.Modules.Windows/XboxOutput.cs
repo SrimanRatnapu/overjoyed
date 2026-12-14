@@ -42,6 +42,19 @@ public sealed class XboxOutput : IOutputModule, IHasMoveControls
 
     public IReadOnlyList<string> MoveControls => XboxControls.Sticks;
 
+    /// <summary>
+    /// The XInput slot (0-3) Windows gave our virtual pad, or null if it isn't connected or Windows didn't say.
+    /// GamepadInput (B2) must skip this slot, or it reads our own output back and the stick locks on.
+    /// </summary>
+    public int? XInputSlot
+    {
+        get
+        {
+            try { return _pad?.UserIndex; }
+            catch (Exception) { return null; } // e.g. Xbox360UserIndexNotReportedException
+        }
+    }
+
     public void Start()
     {
         _client = new ViGEmClient(); // throws if ViGEmBus is not installed

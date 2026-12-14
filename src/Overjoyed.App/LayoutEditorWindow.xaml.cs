@@ -253,8 +253,21 @@ public partial class LayoutEditorWindow : Window
         _entries = _store.LoadAll().Entries;
         _original = _entries.FirstOrDefault(x => FileNames.Equals(x.FileName, saved.FileName)) ?? saved;
         RefreshPicker();
-        SetStatus(warning is null ? SavedMessage(before, saved, layout.Name) : $"{SavedMessage(before, saved, layout.Name)} {warning}");
+        SetStatus(string.Join(" ", new[] { SavedMessage(before, saved, layout.Name), warning, SharedGamesNote(layout) }
+            .Where(m => !string.IsNullOrEmpty(m))));
         return true;
+    }
+
+    // Auto-switch keeps the layout in use, but switching into a game picks the first layout (by name) that lists it.
+    private string? SharedGamesNote(Layout layout)
+    {
+        var others = _entries.Where(e => !ReferenceEquals(e.Layout, layout) && !string.Equals(e.Layout.Name, layout.Name, StringComparison.OrdinalIgnoreCase))
+            .Select(e => (e.Layout.Name, Shared: e.Layout.Games.Where(g => layout.Games.Any(mine => GameNames.Same(g, mine))).ToList()))
+            .Where(x => x.Shared.Count > 0)
+            .ToList();
+        if (others.Count == 0) return null;
+        var first = others[0];
+        return $"Note: {first.Name} also lists {string.Join(", ", first.Shared)}. Auto-switch picks the first layout by name for a game.";
     }
 
     private string SavedMessage(StoredLayout? before, StoredLayout saved, string name)

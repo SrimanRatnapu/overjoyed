@@ -18,15 +18,22 @@ Before you start (B0, ~1 h): clone, read `README.md` and `src/Overjoyed.Core/Mod
 
 **Do:** follow the TODO in `src/Overjoyed.Modules.Windows/GamepadInput.cs`:
 - Poll XInput (`xinput1_4.dll`, P/Invoke) about 125 times a second on a background thread.
-- Raise `Press`/`Release` signals for buttons and `Move` signals for sticks.
+- Raise `Press`/`Release` signals for buttons, and a `Move` signal for each stick on **every poll** (not only when it
+  changes: B3's smoothing and the mouse cursor output need the steady stream).
 - Signal names are `gamepad.A`, `gamepad.LeftStick` and so on, already listed in `Triggers`.
 - **Don't** do dead-zone maths here. B3 does that as a processor. Send raw -1..1 values, with Y flipped so +Y is down.
+- `Start()` mustn't throw when there's no pad: the engine would report the gamepad as unavailable. Prefer to keep
+  polling and pick the pad up when it's plugged in.
 
 **Tests:** move the "compare old and new button state → list of Press/Release" logic into a small Core class
-(e.g. `ButtonDiff`) and unit-test it. Test the rest by hand: press A on a real pad and check that the Notepad layout fires.
+(e.g. `ButtonDiff`) and unit-test it. Test the rest by hand: the bundled layouts have no gamepad-to-keyboard binding,
+so first add two in Edit layouts on the *Keyboard test* layout (`gamepad.A → keyboard A, Tap` and
+`gamepad.LeftStick → mouse Cursor`), then press A in Notepad and move the stick.
 
-**Watch out:** our own `XboxOutput` creates a virtual pad that XInput also sees. Read a user-chosen slot (default 0)
-and note in the commit message which slot the virtual pad landed on.
+**Watch out:** our own `XboxOutput` creates a virtual pad that XInput also sees, and it may take slot 0 (always when no
+real pad is plugged in at Start). **Never read the slot `XboxOutput.XInputSlot` reports**, or the app reads its own
+output back and the stick locks on. Default to the first connected slot that isn't that one; let the user pick if
+there are several. Note in the commit message which slot the virtual pad landed on.
 
 ---
 
@@ -73,7 +80,7 @@ constructor (`TimeProvider.System` in the app, a fake clock in tests).
 - `Move`: always pass through.
 - Triggers are independent: a press on `dial.north` never blocks `dial.east`.
 
-**Tests:** add the package `Microsoft.Extensions.TimeProvider.Testing` to the test project and use `FakeTimeProvider`
+**Tests:** the test project already references `Microsoft.Extensions.TimeProvider.Testing`: use `FakeTimeProvider`
 (`fake.Advance(TimeSpan.FromMilliseconds(100))`). Cover these cases:
 - The first press is accepted.
 - A second press 100 ms later is dropped, and so is its release.
@@ -90,22 +97,30 @@ constructor (`TimeProvider.System` in the app, a fake clock in tests).
 **File:** `src/Overjoyed.Core/LayoutValidator.cs` (stub exists).
 `Validate(layout, inputs, outputs)` returns a list of human-readable problems; an empty list means the layout is valid.
 
-Report these problems:
+Report these problems. Compare every name **ignoring letter case**, as the engine does.
 - The layout has an empty name.
-- A binding's `trigger` isn't in any input module's `Triggers`. Message: `"Unknown trigger 'dial.nrth' (binding 1)"`.
+- A binding's `trigger` isn't in any input module's `Triggers`. Message: `"Binding 1: unknown trigger 'dial.nrth'."`
+  (the same "Binding N: ..." style as the layout editor).
 - A binding's `output` isn't an output module id.
-- A binding's `control` isn't in that output's `Controls` (case-insensitive).
-- `scale` is 0 or less.
-- The exact same trigger + output + control appears twice.
+- A binding's `control` isn't in that output's `Controls`.
+- A stick trigger bound to a control that doesn't move, or a press bound to one that only moves. Use the optional
+  interfaces in `src/Overjoyed.Core/MoveControls.cs`: `IHasMoveTriggers` (inputs) and `IHasMoveControls` (outputs).
+  `OutputTester.IsMoveControl` shows how. Such a binding silently does nothing today.
+- `scale` is 0 or less, or not a normal number, **on stick bindings only**: a press binding's scale isn't used (and
+  the editor doesn't let you change it).
+- The same trigger + output + control appears twice.
 
-Number bindings from 1 in messages, so users can find them.
+Number bindings from 1 in messages, so users can find them. `LayoutDraft.Check` (the editor's checks, in
+`src/Overjoyed.Core/LayoutEditor.cs`) covers some of the same ground: keep the two consistent, or have the editor call
+yours once it exists.
 
 **Tests:** reuse `FakeInput`/`FakeOutput` from `EngineTests.cs`, giving them real `Triggers`/`Controls` lists.
 - A valid layout returns no problems.
 - One test per problem type.
 - Bad layouts with several problems list all of them, not just the first.
 
-A will call it from `MainWindow` before starting and show the problems in the status text.
+A will call it from `MainWindow` before starting, and when auto-switch changes layout, and show the problems in the
+status text.
 
 ---
 
@@ -114,5 +129,11 @@ A will call it from `MainWindow` before starting and show the problems in the st
 An xUnit test project, `tests/Overjoyed.App.Tests`, that opens `MainWindow` on an STA thread and scans it with **Axe.Windows**
 (the engine behind Accessibility Insights). The test fails if any control has no accessible name or other errors.
 
-It can only run on Windows, so mark each test `[WindowsFact]` (see `tests/Overjoyed.Modules.Windows.Tests`) so it's
-skipped elsewhere. `dotnet test Overjoyed.slnx` has to stay green on a Mac, because that's the rule for pushing to `main`.
+It can only run on Windows, and a WPF test project can't even start on a Mac (the test host needs the Windows
+desktop runtime), so skipping single tests isn't enough:
+- **Keep it out of `Overjoyed.slnx`**, so `dotnet test Overjoyed.slnx` stays green on a Mac (the rule for pushing to
+  `main`). Run it on Windows with `dotnet test tests/Overjoyed.App.Tests`.
+- Create and initialise the `App` first (`new App(); app.InitializeComponent();` on the STA thread): `MainWindow`
+  applies a theme from the app's resources and fails without it.
+- `MainWindow` reads and writes your real `%AppData%\Overjoyed` settings and layouts. Back them up, or ask A to make
+  the folders configurable first.

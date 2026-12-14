@@ -5,18 +5,16 @@ namespace Overjoyed.Modules.Windows;
 /// <summary>
 /// Input: a physical gamepad, including a Quadstick set to "Xbox 360" mode (it shows up as a normal pad).
 ///
-/// TODO (Person B, see docs/WORK_SPLIT.md task B2):
-///   1. In Start(), launch a background loop (~125 times a second) that calls XInputGetState
-///      from "xinput1_4.dll" for controller slots 0..3. (P/Invoke, no NuGet package needed.)
-///   2. Compare each button with last time. Raise Press/Release signals named
-///      "gamepad.A", "gamepad.B", "gamepad.X", "gamepad.Y", "gamepad.LB", "gamepad.Up", ... (same names as XboxOutput).
-///   3. For sticks, raise Move signals "gamepad.LeftStick"/"gamepad.RightStick" with x, y in -1..1
-///      (+Y is DOWN, so flip XInput's Y). Apply a small dead zone so a resting stick sends 0, 0.
-///   4. Stop() ends the loop.
-///   5. IMPORTANT: our own XboxOutput creates a virtual pad that XInput will ALSO see.
-///      Let the user pick which slot to read (or skip the slot that appeared after XboxOutput started),
-///      otherwise the app reads its own output and loops.
-///   6. Put the pure math (dead zone, stick scaling) in Overjoyed.Core so it can be unit-tested.
+/// TODO (Person B, task B2: the full spec is in docs/PERSON_B_TASKS.md, which wins if this differs):
+///   1. In Start(), launch a background loop (~125 times a second) that calls XInputGetState from "xinput1_4.dll"
+///      for ONE slot (P/Invoke, no NuGet package needed). Start must not throw for "no pad": report it instead.
+///   2. Compare each button with last time (a small, unit-tested ButtonDiff class in Core). Raise Press/Release
+///      signals named "gamepad.A", "gamepad.B", ... "gamepad.Up", ... (same names as XboxOutput).
+///   3. For sticks, raise a Move signal "gamepad.LeftStick"/"gamepad.RightStick" on EVERY poll, with raw x, y in
+///      -1..1 (+Y is DOWN, so flip XInput's Y). No dead zone here: B3 does that as a processor.
+///   4. Stop() ends the loop and waits for it.
+///   5. IMPORTANT: our own XboxOutput creates a virtual pad that XInput also sees. Never read its slot
+///      (XboxOutput.XInputSlot), or the app reads its own output and the stick locks on.
 /// </summary>
 public sealed class GamepadInput : IInputModule, IHasMoveTriggers
 {
