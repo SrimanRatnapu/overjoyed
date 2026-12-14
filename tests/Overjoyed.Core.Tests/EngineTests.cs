@@ -40,6 +40,8 @@ public class EngineTests
     {
         var output = new FakeOutput();
         var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.Start(); // the engine ignores signals unless it runs
+        output.Calls.Clear();
         engine.UseLayout(new Layout
         {
             Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "A", Behavior = behavior, Scale = scale } },
@@ -167,6 +169,8 @@ public class EngineTests
         var pad = new FailingOutput("pad") { FailRelease = true };
         var keyboard = new FakeOutput("keyboard");
         var engine = new Engine(Array.Empty<IInputModule>(), new IOutputModule[] { pad, keyboard }, time: _clock);
+        engine.Start(); // the engine ignores signals unless it runs
+        keyboard.Calls.Clear();
         engine.UseLayout(new Layout
         {
             Bindings =
@@ -231,6 +235,8 @@ public class EngineTests
     {
         var output = new FakeOutput();
         var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.Start(); // the engine ignores signals unless it runs
+        output.Calls.Clear();
         engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "W" } } });
         engine.Handle(new Signal("dial.north", SignalKind.Press));
 
@@ -245,6 +251,8 @@ public class EngineTests
     {
         var output = new FakeOutput();
         var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.Start(); // the engine ignores signals unless it runs
+        output.Calls.Clear();
         engine.Handle(new Signal("dial.north", SignalKind.Press));
 
         engine.UseLayout(new Layout
@@ -264,6 +272,8 @@ public class EngineTests
     {
         var output = new FakeOutput();
         var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.Start(); // the engine ignores signals unless it runs
+        output.Calls.Clear();
         engine.Handle(new Signal("pad.stick", SignalKind.Move, 0.5f, 0));
 
         engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "pad.stick", Output = "fake", Control = "LeftStick" } } });
@@ -310,6 +320,8 @@ public class EngineTests
     {
         var output = new FakeOutput();
         var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, new[] { new ThrowingProcessor() }, _clock);
+        engine.Start(); // the engine ignores signals unless it runs
+        output.Calls.Clear();
         var logs = new List<string>();
         engine.Log += logs.Add;
         engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "W" } } });
@@ -318,6 +330,72 @@ public class EngineTests
 
         Assert.Empty(output.Calls);
         Assert.Contains(logs, l => l.Contains("processor failed"));
+    }
+
+    [Fact]
+    public void A_signal_that_arrives_after_Stop_presses_nothing()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "pad.a", Output = "fake", Control = "Space" } } });
+        engine.Start();
+        engine.Stop();
+
+        engine.Handle(new Signal("pad.a", SignalKind.Press)); // e.g. from a gamepad poll already under way
+
+        Assert.Equal(new[] { "start", "stop" }, output.Calls);
+    }
+
+    [Fact]
+    public void A_signal_before_Start_doesnt_drive_outputs_that_arent_started()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "pad.a", Output = "fake", Control = "Space" } } });
+
+        engine.Handle(new Signal("pad.a", SignalKind.Press));
+
+        Assert.Empty(output.Calls);
+    }
+
+    [Fact]
+    public void A_tap_whose_timer_fires_at_once_is_still_released()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock) { TapTime = TimeSpan.Zero };
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "pad.a", Output = "fake", Control = "A", Behavior = Behavior.Tap } } });
+        engine.Start();
+        output.Calls.Clear();
+
+        engine.Handle(new Signal("pad.a", SignalKind.Press));
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(new[] { "press A", "release A" }, output.Calls);
+    }
+
+    [Fact]
+    public void A_negative_tap_time_is_refused() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Engine(Array.Empty<IInputModule>(), Array.Empty<IOutputModule>()) { TapTime = TimeSpan.FromMilliseconds(-1) });
+
+    [Fact]
+    public void A_Log_handler_that_stops_the_engine_mid_signal_stops_the_rest_of_its_bindings()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new IOutputModule[] { output }, time: _clock);
+        engine.UseLayout(new Layout
+        {
+            Bindings =
+            {
+                new Binding { Trigger = "pad.a", Output = "missing", Control = "X" }, // logs "unknown output"
+                new Binding { Trigger = "pad.a", Output = "fake", Control = "A" },
+            },
+        });
+        engine.Start();
+        engine.Log += _ => engine.Stop(); // against the rules, but it mustn't leave A stuck
+
+        engine.Handle(new Signal("pad.a", SignalKind.Press));
+
+        Assert.DoesNotContain("press A", output.Calls);
     }
 
     private sealed class BrokenInput : IInputModule
@@ -414,6 +492,8 @@ public class EngineTests
     {
         var output = new FakeOutput();
         var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, new[] { new DropEverything() });
+        engine.Start(); // the engine ignores signals unless it runs
+        output.Calls.Clear();
         engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "A" } } });
 
         engine.Handle(new Signal("dial.north", SignalKind.Press));
@@ -425,6 +505,7 @@ public class EngineTests
     public void Unknown_output_is_logged_not_thrown()
     {
         var engine = new Engine(Array.Empty<IInputModule>(), Array.Empty<IOutputModule>());
+        engine.Start(); // the engine ignores signals unless it runs
         var logs = new List<string>();
         engine.Log += logs.Add;
         engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "missing", Control = "A" } } });

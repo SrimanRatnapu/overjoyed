@@ -43,15 +43,29 @@ public sealed class Engine
     /// How long a Tap holds its output down. Games (and XInput) read the state once a frame, so a press that's
     /// released at once is usually never seen: 50 ms covers 3 frames at 60 fps.
     /// </summary>
-    public TimeSpan TapTime { get; init; } = TimeSpan.FromMilliseconds(50);
+    public TimeSpan TapTime
+    {
+        get => _tapTime;
+        init => _tapTime = value >= TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(TapTime));
+    }
+    private readonly TimeSpan _tapTime = TimeSpan.FromMilliseconds(50);
 
     /// <summary>
     /// A second tap while the first is still down lets go for this long before pressing again: a game that reads the
     /// state once a frame would otherwise see one long press, and miss the second tap.
     /// </summary>
-    public TimeSpan TapGap { get; init; } = TimeSpan.FromMilliseconds(20);
+    public TimeSpan TapGap
+    {
+        get => _tapGap;
+        init => _tapGap = value >= TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(TapGap));
+    }
+    private readonly TimeSpan _tapGap = TimeSpan.FromMilliseconds(20);
 
     /// <summary>Human-readable messages (problems, status). Show these in the UI.</summary>
+    /// <remarks>
+    /// Raised on any thread, sometimes while the engine holds its lock in the middle of a signal: a handler must only
+    /// hand the message on (e.g. Dispatcher.InvokeAsync), not call back into the engine or wait for another thread.
+    /// </remarks>
     public event Action<string>? Log;
 
     public Layout ActiveLayout
@@ -103,6 +117,7 @@ public sealed class Engine
         {
             _activeTriggers.Clear();
             _lastMoves.Clear();
+            _running = true; // before the inputs start, so their first signals count
         }
 
         // An input that fails to start (e.g. no gamepad driver) is reported and left out; the others still work.
@@ -119,13 +134,18 @@ public sealed class Engine
                 Log?.Invoke($"{input.DisplayName} is unavailable: {ex.Message}");
             }
         }
-
-        _running = true;
     }
 
     public void Stop()
     {
-        if (!_running) return;
+        // From here on, signals are ignored: a late one from an input's own thread (e.g. a gamepad poll that was
+        // already under way) would otherwise press something after everything was released, with nothing left to
+        // release it.
+        lock (_lock)
+        {
+            if (!_running) return;
+            _running = false;
+        }
         try
         {
             foreach (var input in _inputs)
@@ -147,15 +167,18 @@ public sealed class Engine
         finally
         {
             _startedOutputs.Clear();
-            _running = false;
         }
     }
 
-    /// <summary>Process one signal. Public so tests (and future modules) can call it directly.</summary>
+    /// <summary>
+    /// Process one signal. Public so tests (and future modules) can call it directly. Ignored unless the engine is
+    /// running: outputs aren't started before Start, and after Stop nothing must be pressed again.
+    /// </summary>
     public void Handle(Signal signal)
     {
         lock (_lock)
         {
+            if (!_running) return;
             Signal? current = signal;
             foreach (var processor in _processors)
             {
@@ -180,12 +203,15 @@ public sealed class Engine
                 case SignalKind.Move: _lastMoves[current.TriggerId] = (current.X, current.Y); break;
             }
 
-            foreach (var binding in _layout.Bindings)
+            var layout = _layout;
+            foreach (var binding in layout.Bindings)
             {
                 // One output failing (e.g. the virtual pad's driver went away) mustn't skip the other bindings, or
                 // throw into the input's thread (the UI, or a dwell timer).
                 if (string.Equals(binding.Trigger, current.TriggerId, StringComparison.OrdinalIgnoreCase))
                     Safely(() => Apply(binding, current), $"{binding.Output} {binding.Control}");
+                // A Log handler that (against the rules) stopped the engine or switched layout: the rest is stale.
+                if (!_running || !ReferenceEquals(_layout, layout)) break;
             }
         }
     }
@@ -214,7 +240,9 @@ public sealed class Engine
 
             case SignalKind.Press when binding.Behavior == Behavior.Tap:
                 var tap = new TapState();
-                if (_taps.Remove(key, out var earlier))
+                _taps.Remove(key, out var earlier);
+                _taps[key] = tap; // before its timer exists: a timer that fires at once must find it
+                if (earlier is not null)
                 {
                     // A second tap while the first is still down: let go now, and press again after TapGap, so a game
                     // reading once a frame sees the gap (a second press, not one long one).
@@ -228,7 +256,6 @@ public sealed class Engine
                     tap.Down = true;
                     tap.Timer = _time.CreateTimer(_ => NextTapStep(key, tap), null, TapTime, Timeout.InfiniteTimeSpan);
                 }
-                _taps[key] = tap;
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Toggle:

@@ -1,9 +1,14 @@
+using System.Threading;
 using System.Windows;
 
 namespace Overjoyed.App;
 
 public partial class App : Application
 {
+    // Held for as long as this copy runs: a second copy finds it taken and closes. Two copies would make two dials, two
+    // virtual Xbox pads (each copy's gamepad input could read the other's), and save over each other's settings.
+    private static Mutex? _onlyCopy;
+
     /// <summary>Swap the colour theme. fileName is a file in Themes/ without ".xaml", e.g. "HighContrast".</summary>
     public static void ApplyTheme(string fileName)
     {
@@ -17,8 +22,30 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        _onlyCopy = new Mutex(initiallyOwned: true, @"Local\Overjoyed.App", out var firstCopy);
+        if (!firstCopy)
+        {
+            MessageBox.Show("Overjoyed is already open. Use the window that's already there (it may be behind others).",
+                "Overjoyed", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+
         // Respect Windows' own high contrast setting from the start.
         if (SystemParameters.HighContrast)
             ApplyTheme("HighContrast");
+
+        MainWindow = new MainWindow();
+        MainWindow.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_onlyCopy is not null)
+        {
+            try { _onlyCopy.ReleaseMutex(); } catch (ApplicationException) { /* not ours (the second copy) */ }
+            _onlyCopy.Dispose();
+        }
+        base.OnExit(e);
     }
 }

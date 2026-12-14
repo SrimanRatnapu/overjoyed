@@ -116,12 +116,28 @@ public sealed class SettingsStore
     public AppSettings Load(out string? problem)
     {
         problem = null;
+        KeptReadOnly = false;
+        string text;
         try
         {
             if (!File.Exists(Path)) return new AppSettings();
-            return Parse(File.ReadAllText(Path));
+            text = ReadWithRetries();
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // The file is there but can't be read right now (another program has it open, e.g. antivirus or the
+            // other copy of Overjoyed saving). It's probably fine: don't save over it this session.
+            KeptReadOnly = true;
+            problem = $"Could not open the settings ({ex.Message}), so the defaults are used and changes won't be saved " +
+                      "until Overjoyed is restarted.";
+            return new AppSettings();
+        }
+
+        try
+        {
+            return Parse(text);
+        }
+        catch (JsonException ex)
         {
             problem = $"Could not read the settings ({ex.Message}), so the defaults are used.";
             // The next save would replace the file with the defaults: keep a copy, e.g. to fix a typo by hand.
@@ -135,10 +151,35 @@ public sealed class SettingsStore
         }
     }
 
+    /// <summary>
+    /// True after Load found a settings file it couldn't open (not a broken one: that's backed up and replaced).
+    /// Save then refuses, so a good file isn't replaced by the defaults.
+    /// </summary>
+    public bool KeptReadOnly { get; private set; }
+
+    // A file another program has open for a moment (antivirus, backup, a save in progress) is usually free again
+    // within a fraction of a second.
+    private string ReadWithRetries()
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(Path);
+            }
+            catch (IOException) when (attempt < 4)
+            {
+                Thread.Sleep(100);
+            }
+        }
+    }
+
     /// <summary>Save the settings. Throws IOException (or UnauthorizedAccessException) if the file can't be written.</summary>
     public void Save(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        if (KeptReadOnly)
+            throw new IOException("the settings file couldn't be opened at startup, so it isn't replaced: restart Overjoyed to save again");
         var folder = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path));
         if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
 

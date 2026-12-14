@@ -229,4 +229,31 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal("settings.json", Path.GetFileName(path));
         Assert.Equal("Overjoyed", Path.GetFileName(Path.GetDirectoryName(path)));
     }
+
+    [Fact]
+    public void A_file_another_program_has_open_isnt_replaced_by_the_defaults()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "overjoyed-settings-" + Guid.NewGuid());
+        try
+        {
+            var store = new SettingsStore(Path.Combine(folder, "settings.json"));
+            store.Save(new AppSettings { DialSize = 400 });
+
+            AppSettings loaded;
+            string? problem;
+            using (new FileStream(store.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                loaded = store.Load(out problem);
+
+            Assert.Equal(AppSettings.DefaultDialSize, loaded.DialSize);
+            Assert.Contains("won't be saved", problem);
+            Assert.True(store.KeptReadOnly);
+            Assert.Throws<IOException>(() => store.Save(loaded));
+            Assert.Equal(400, new SettingsStore(store.Path).Load().DialSize); // the good file is still there
+            Assert.False(File.Exists(store.BackupPath));                       // and nothing called it broken
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
 }

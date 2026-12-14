@@ -336,4 +336,19 @@ public class ForegroundPollerTests
         _clock.Advance(Tick); // the new run's first look
         Assert.Equal(new[] { "new" }, seen);
     }
+
+    [Fact]
+    public void A_handler_that_stops_the_poller_keeps_the_next_handler_from_hearing_it()
+    {
+        var second = new List<string>();
+        _poller.Changed += _ => _poller.Stop();
+        _poller.Changed += second.Add;
+        InFront("game");
+        _poller.Start();
+
+        Looks(1);
+
+        Assert.Equal(new[] { "game" }, _events); // the first handler (the test's own) heard it
+        Assert.Empty(second);
+    }
 }

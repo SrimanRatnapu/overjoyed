@@ -24,6 +24,11 @@ public interface IInputModule
     event Action<Signal>? SignalRaised;
 
     void Start();
+
+    /// <summary>
+    /// Stop. No signal may be raised once this returns: a module with its own thread (e.g. polling a gamepad) waits
+    /// for it here. (The engine also ignores late signals, but don't rely on that.)
+    /// </summary>
     void Stop();
 }
 

@@ -114,7 +114,7 @@ public sealed class ForegroundPoller : IDisposable
             if (!string.IsNullOrWhiteSpace(name) && !string.Equals(name, run.Last, StringComparison.OrdinalIgnoreCase))
             {
                 run.Last = name;
-                Raise(name);
+                Raise(name, run);
             }
 
             // A handler may have called Stop.
@@ -123,11 +123,12 @@ public sealed class ForegroundPoller : IDisposable
     }
 
     // Raised under the lock, so Stop (which takes it) can promise that nothing comes after it.
-    private void Raise(string name)
+    private void Raise(string name, Run run)
     {
         if (Changed is not { } handler) return;
         foreach (var single in handler.GetInvocationList().Cast<Action<string>>())
         {
+            if (_run != run) break; // an earlier handler stopped it: nothing more after Stop
             try { single(name); }
             catch (Exception) { /* a handler that throws mustn't stop polling, or crash a timer thread */ }
         }
