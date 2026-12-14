@@ -66,10 +66,12 @@ public partial class MainWindow : Window
         LayoutPicker.IsEnabled = false;
         TestOutputs.IsEnabled = false; // the tester makes its own outputs: never two virtual pads at once
         SetStatus($"Running: {layout.Name}.");
+        UpdateAutoSwitch();
     }
 
     private void StopEngine()
     {
+        StopAutoSwitch();
         _engine?.Stop();
         _engine = null;
         _overlay?.Close();

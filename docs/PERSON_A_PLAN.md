@@ -104,22 +104,33 @@ Nothing here changes the interfaces in `Modules.cs`.
 
 ## A4. Auto-switch per game · Dec 21–23
 
-**Claude**
-- Fill in `ForegroundWatcher`: check the foreground window every 500 ms and raise the process name when it changes.
-  - Our own window is ignored.
-  - Processes it can't read are skipped, not crashed on.
-- A Core `AutoSwitcher` holds the rules, unit-tested:
-  - A program with a layout switches to that layout.
+**Claude** (done Dec 14)
+- **`ForegroundWatcher`** is filled in: every 500 ms it reads the process name of the window in front and reports
+  it when it changes.
+  - Overjoyed's own windows are ignored (by process id).
+  - A process it can't read (exited, access denied) is skipped, never crashed on.
+  - The timing and rules are `ForegroundPoller` in Core, unit-tested with a fake clock (no async code, like A2's
+    `OutputTester`). Names are compared ignoring case, and nothing is reported after Stop.
+- **`AutoSwitcher`** in Core holds the rules, unit-tested:
+  - A program that a layout lists in `games` switches to that layout, unless it's already active.
   - Any other program keeps the current layout, so alt-tabbing to Discord doesn't drop the game's layout.
   - Overjoyed itself is ignored.
-- In the main window:
-  - A *Switch layouts automatically* checkbox.
-  - The layout picker follows each switch.
-  - The status text says why it switched ("Notepad is in front: Keyboard test").
+- **Main window:** a *Switch layouts automatically* checkbox (Alt+U, ticked by default) under the layout picker.
+  - While running with the box ticked, each switch changes the layout, moves the layout picker to it and says why
+    in the status line, e.g. "Notepad is in front: Keyboard test (Notepad)."
+  - Unticking stops it straight away; ticking it while running starts it.
+  - Check boxes now follow the theme (big box, thick focus ring).
+  - The checkbox isn't saved yet: it gets wired to the settings file once that's on `main`.
 
 **You**
-- With the app running, click into Notepad: it switches with no clicks.
-- Alt-tab to another app: the layout stays.
+- [ ] Pick **Shotgun King**, press Start, then click into Notepad: the layout picker and status switch to
+      *Keyboard test (Notepad)* within half a second, with no clicks in Overjoyed. Hover the dial: W/D/S/A appear.
+- [ ] Alt-tab to another program (Discord, a browser): the layout stays *Keyboard test (Notepad)*.
+- [ ] Click back into Overjoyed's window: the layout stays too.
+- [ ] Start with **Shotgun King** again, untick the checkbox with Alt+U, click into Notepad: the layout stays
+      *Shotgun King*. Tick it again, click into Notepad: now it switches.
+- [ ] Narrator reads the checkbox name and state, and the status after a switch.
+- [ ] If Notepad doesn't switch, check its process name in Task Manager → Details (without `.exe`) and tell Claude.
 
 ---
 

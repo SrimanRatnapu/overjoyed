@@ -21,6 +21,13 @@
 
       <Label Content="_Layout" Target="{Binding ElementName=LayoutPicker}" />
       <ComboBox x:Name="LayoutPicker" DisplayMemberPath="Name" />
+      <!-- Auto-switch (A4): while running, follow the program in front. The code is in MainWindow.AutoSwitch.cs. -->
+      <CheckBox x:Name="AutoSwitch" IsChecked="True" Margin="0,8,0,0"
+                Checked="AutoSwitch_Changed" Unchecked="AutoSwitch_Changed"
+                AutomationProperties.Name="Switch layouts automatically"
+                ToolTip="While running, switch to a game's layout when that game is in front. Other programs keep the current layout.">
+        <AccessText Text="Switch layouts a_utomatically" TextWrapping="Wrap" />
+      </CheckBox>
 
       <Button x:Name="StartStop" Content="_Start" Margin="0,16,0,0" Click="StartStop_Click" />
       <Button x:Name="TestOutputs" Content="Test _outputs…" Margin="0,8,0,0" Click="TestOutputs_Click"
