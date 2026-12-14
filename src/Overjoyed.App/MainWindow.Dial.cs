@@ -101,18 +101,21 @@ public partial class MainWindow
         _saveTimer.Start();
     }
 
-    private void SaveSettings()
+    /// <summary>Save if anything changed. False (with the reason in the status line) if the file couldn't be written.</summary>
+    private bool SaveSettings()
     {
         _saveTimer.Stop();
-        if (!_settingsChanged) return;
+        if (!_settingsChanged) return true;
         try
         {
             _settingsStore.Save(_settings);
             _settingsChanged = false;
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             SetStatus($"Could not save the settings to {_settingsStore.Path}: {ex.Message}");
+            return false;
         }
     }
 
@@ -224,7 +227,7 @@ public partial class MainWindow
         // Leaving move mode first ends a drag in progress, which saves where it was dropped.
         if (_overlay is not null) _overlay.MoveMode = false;
         if (_engine is null) CloseOverlay();
-        SaveSettings();
+        if (!SaveSettings()) return; // the status line says why; don't cover it with "saved"
         SetStatus(_engine is null ? "Dial position saved." : "Dial position saved. Hovering the dial presses again.");
     }
 

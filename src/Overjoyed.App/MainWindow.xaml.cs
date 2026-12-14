@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        OwnInputFilter.IgnoreAllOurInput(this); // the engine's keys and clicks are for the game, not for us
         LoadSettings();
         WatchHighContrast();
         LoadLayouts();
@@ -55,6 +56,10 @@ public partial class MainWindow : Window
         ShowOverlay();
 
         StartStop.Content = "_Stop";
+        // Alt+S clicks Start without moving focus. If focus is on a control about to be disabled, it would fall back
+        // to the window itself, with no focus ring anywhere: put it on Stop instead.
+        if (LayoutPicker.IsKeyboardFocusWithin || TestOutputs.IsKeyboardFocused || EditLayouts.IsKeyboardFocused)
+            StartStop.Focus();
         LayoutPicker.IsEnabled = false;
         TestOutputs.IsEnabled = false; // the tester makes its own outputs: never two virtual pads at once
         EditLayouts.IsEnabled = false; // its Try it makes its own outputs too

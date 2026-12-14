@@ -71,6 +71,16 @@ show as skipped.
   Delete your copy and the sample comes back. Samples themselves can't be deleted.
 - A file that can't be read (a typo in hand-edited JSON) is named in the status line; the other layouts still load.
 
+## Known limits
+
+- **Games running as administrator** ignore Overjoyed's keyboard and mouse output (Windows blocks input from a
+  normal program into an elevated one), and Windows doesn't say so. Run Overjoyed as administrator too, or use the
+  virtual Xbox controller, which isn't affected.
+- **Mouse clicks from the dial** land on the dial: the pointer is on it when a slice presses. Bind mouse buttons to
+  another input (e.g. the gamepad), or use a key the game also accepts. The layout editor warns about this.
+- **Store (UWP) apps** all show up as `ApplicationFrameHost` to auto-switch. Most games are normal Windows programs
+  and aren't affected.
+
 ## Adding a module
 
 1. Create a class that implements `IInputModule` or `IOutputModule` (see `src/Overjoyed.Core/Modules.cs`).

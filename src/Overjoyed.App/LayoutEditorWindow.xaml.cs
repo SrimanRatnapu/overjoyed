@@ -389,7 +389,7 @@ public partial class LayoutEditorWindow : Window
         }
         var index = _draft.Add(binding);
         ShowBindings(index);
-        SetStatus($"Added binding {index + 1}: {_options.Describe(binding)}.");
+        SetStatus($"Added binding {index + 1}: {_options.Describe(binding)}.{ClickWarning(binding)}");
     }
 
     private void Update_Click(object sender, RoutedEventArgs e)
@@ -402,7 +402,7 @@ public partial class LayoutEditorWindow : Window
         }
         _draft.Update(index, binding);
         ShowBindings(index);
-        SetStatus($"Changed binding {index + 1} to {_options.Describe(binding)}.");
+        SetStatus($"Changed binding {index + 1} to {_options.Describe(binding)}.{ClickWarning(binding)}");
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
@@ -428,6 +428,15 @@ public partial class LayoutEditorWindow : Window
             ? $"Binding {index + 1} is already {(up ? "first" : "last")}."
             : $"Moved to place {moved + 1} of {count}: {_options.Describe(_draft.Bindings[moved])}.");
     }
+
+    // The dial is pressed by pointing at it, so a mouse click it sends lands on the dial, not on the game.
+    private static string ClickWarning(Binding binding) =>
+        binding.Trigger.StartsWith("dial.", StringComparison.OrdinalIgnoreCase)
+        && binding.Output.Equals("mouse", StringComparison.OrdinalIgnoreCase)
+        && !binding.Control.Equals("Cursor", StringComparison.OrdinalIgnoreCase)
+            ? " Note: the pointer is on the dial when a slice presses, so this click lands on the dial, not the game. " +
+              "Use a gamepad trigger for mouse buttons, or a keyboard key the game also accepts."
+            : "";
 
     private int? SelectedBinding()
     {

@@ -48,6 +48,25 @@ internal sealed class OwnInputFilter
     /// <summary>Start filtering the window's input for this tester. Call once, from the window's constructor.</summary>
     public static void Attach(Window window, OutputTester tester) => _ = new OwnInputFilter(window, tester);
 
+    /// <summary>
+    /// Make a window ignore every key and click Overjoyed sends (they're meant for the game). The main window needs
+    /// this: hovering the dial while Overjoyed is in front would otherwise press its own buttons, e.g. a layout's "S"
+    /// is the access key of Stop. Also drops the character that follows one of our keys.
+    /// </summary>
+    public static void IgnoreAllOurInput(Window window)
+    {
+        var lastKeyWasOurs = false;
+        window.PreviewKeyDown += (_, e) =>
+        {
+            lastKeyWasOurs = InjectedInput.IsCurrentMessageOurs();
+            if (lastKeyWasOurs) e.Handled = true;
+        };
+        window.PreviewKeyUp += IgnoreOurOwnInput;
+        window.PreviewMouseDown += IgnoreOurOwnInput;
+        window.PreviewMouseUp += IgnoreOurOwnInput;
+        window.PreviewTextInput += (_, e) => { if (lastKeyWasOurs) e.Handled = true; };
+    }
+
     private static void IgnoreOurOwnInput(object sender, RoutedEventArgs e)
     {
         if (InjectedInput.IsCurrentMessageOurs()) e.Handled = true;
