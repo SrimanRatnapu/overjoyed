@@ -136,13 +136,13 @@ public sealed class OutputTester
                     foreach (var (name, x, y) in Directions)
                     {
                         Raise(Status, $"Moving {control} {name}.");
-                        var end = _time.GetUtcNow() + StepTime;
+                        var start = _time.GetTimestamp(); // steady: a wall-clock change can't stretch a step
                         do
                         {
                             output.Move(control, x, y);
                             yield return TickTime;
                         }
-                        while (_time.GetUtcNow() < end);
+                        while (_time.GetElapsedTime(start) < StepTime);
                     }
                 }
                 finally

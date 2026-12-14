@@ -318,4 +318,11 @@ public class DwellTests
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         }
     }
+
+    [Fact]
+    public void A_dwell_time_too_long_for_a_timer_is_refused_and_changes_nothing()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => _dial.DwellTime = TimeSpan.FromDays(100));
+        Assert.Equal(TimeSpan.FromMilliseconds(500), _dial.DwellTime);
+    }
 }

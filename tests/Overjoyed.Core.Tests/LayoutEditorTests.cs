@@ -422,4 +422,47 @@ public class LayoutNamesTests
     [Fact]
     public void A_taken_name_gets_a_number() =>
         Assert.Equal("New layout 3", LayoutNames.MakeUnique("New layout", new[] { "new layout", "NEW LAYOUT 2" }));
+
+    // Same helpers as LayoutDraftTests, for the checks below.
+    private static Binding B(string trigger, string control, Behavior behavior = Behavior.Hold, string output = "keyboard", float scale = 1) =>
+        new() { Trigger = trigger, Output = output, Control = control, Behavior = behavior, Scale = scale };
+
+    private static Layout Sample() => new()
+    {
+        Name = "Keyboard test",
+        Games = { "notepad" },
+        Bindings = { B("dial.north", "W"), B("dial.east", "D"), B("dial.south", "S") },
+    };
+
+    [Fact]
+    public void A_press_bindings_scale_isnt_checked_when_triggers_are_known()
+    {
+        var layout = Sample();
+        layout.Bindings[0].Scale = 0; // a press: the scale box is disabled, so the user couldn't fix it
+        layout.Bindings.Add(B("pad.stick", "LeftStick", scale: 0));
+
+        var problems = new LayoutDraft(layout).Check([], trigger => trigger == "pad.stick");
+
+        Assert.Equal(new[] { "Binding 4: scale must be a number above 0." }, problems);
+    }
+
+    [Fact]
+    public void Empty_fields_from_a_file_are_reported()
+    {
+        var layout = Sample();
+        layout.Bindings[1].Output = "";
+
+        Assert.Equal(new[] { "Binding 2: pick a trigger, an output and a control." }, new LayoutDraft(layout).Check([]));
+    }
+
+    [Theory]
+    [InlineData(0.0004f)]
+    [InlineData(1.23456f)]
+    [InlineData(2.5f)]
+    [InlineData(1e-7f)]
+    public void Showing_a_scale_never_changes_it(float scale)
+    {
+        Assert.True(LayoutDraft.TryParseScale(LayoutDraft.FormatScale(scale), out var back));
+        Assert.Equal(scale, back);
+    }
 }

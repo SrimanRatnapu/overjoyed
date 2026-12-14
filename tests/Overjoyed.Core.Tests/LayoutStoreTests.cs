@@ -352,4 +352,30 @@ public sealed class LayoutStoreTests : IDisposable
         Assert.Equal("my-game.json", LayoutStore.FileNameFor("  My Game "));
         Assert.Equal("layout.json", LayoutStore.FileNameFor("   "));
     }
+
+    [Theory]
+    [InlineData("7")]
+    [InlineData("\"Hold, Tap\"")]
+    [InlineData("\"Sometimes\"")]
+    public void A_behavior_that_isnt_one_of_the_three_is_an_error(string behavior) =>
+        Assert.ThrowsAny<Exception>(() => LayoutStore.Parse(
+            $$"""{ "name": "x", "bindings": [ { "trigger": "t", "output": "o", "control": "c", "behavior": {{behavior}} } ] }"""));
+
+    [Fact]
+    public void A_scale_too_big_for_a_number_is_an_error()
+    {
+        var ex = Assert.Throws<InvalidDataException>(() => LayoutStore.Parse(
+            """{ "name": "x", "bindings": [ { "trigger": "t", "output": "o", "control": "c", "scale": 1e39 } ] }"""));
+        Assert.Contains("Binding 1", ex.Message);
+    }
+
+    [Fact]
+    public void A_long_name_ending_in_an_emoji_isnt_cut_in_half()
+    {
+        var name = new string('x', 59) + "\U0001F600";
+
+        var fileName = LayoutStore.FileNameFor(name);
+
+        Assert.Equal(new string('x', 59) + ".json", fileName);
+    }
 }

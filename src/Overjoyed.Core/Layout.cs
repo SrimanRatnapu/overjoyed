@@ -135,7 +135,9 @@ public sealed class LayoutStore
         // A misspelled property ("contorl", "behaviour") is an error, not silently ignored.
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowTrailingCommas = true,
-        Converters = { new JsonStringEnumConverter() },
+        // Behaviors by name, one at a time: a number like 7, or "Hold, Tap", would load as something that silently
+        // does nothing (or something else). Saved as names too.
+        Converters = { new BehaviorNameConverter() },
     };
 
     private static readonly StringComparer FileNames = StringComparer.OrdinalIgnoreCase;
@@ -274,11 +276,18 @@ public sealed class LayoutStore
         layout.Name ??= "";
         layout.Games = (layout.Games ?? new()).Where(g => g is not null).ToList();
         layout.Bindings = (layout.Bindings ?? new()).Where(b => b is not null).ToList();
-        foreach (var binding in layout.Bindings)
+        for (int i = 0; i < layout.Bindings.Count; i++)
         {
+            var binding = layout.Bindings[i];
             binding.Trigger ??= "";
             binding.Output ??= "";
             binding.Control ??= "";
+            // "Hold, Tap" parses as flags, but a binding has exactly one behavior.
+            if (!Enum.IsDefined(binding.Behavior))
+                throw new InvalidDataException($"Binding {i + 1}: \"{binding.Behavior}\" isn't a behavior. Use Hold, Tap or Toggle.");
+            // 1e39 reads as infinity, which would send NaN to the stick.
+            if (!float.IsFinite(binding.Scale))
+                throw new InvalidDataException($"Binding {i + 1}: the scale has to be a normal number.");
         }
         return layout;
     }
@@ -305,7 +314,11 @@ public sealed class LayoutStore
     {
         var stem = new string(name.Trim().ToLowerInvariant()
             .Select(c => NotInFileNames.Contains(c) || char.IsWhiteSpace(c) || char.IsControl(c) ? '-' : c).ToArray());
-        if (stem.Length > MaxFileNameStem) stem = stem[..MaxFileNameStem];
+        if (stem.Length > MaxFileNameStem)
+        {
+            stem = stem[..MaxFileNameStem];
+            if (char.IsHighSurrogate(stem[^1])) stem = stem[..^1]; // don't cut an emoji in half
+        }
         stem = stem.TrimEnd('.', '-'); // Windows drops trailing dots
         if (stem.Length == 0) stem = "layout";
         if (WindowsDeviceNames.Contains(stem.Split('.')[0])) stem = "layout-" + stem; // "con" or "con.x" is a device
@@ -363,4 +376,22 @@ public sealed class LayoutStore
     private static bool SameFolder(string a, string b) =>
         string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+}
+
+/// <summary>Reads and writes a Behavior as exactly one of its names (any letter case); anything else is an error.</summary>
+internal sealed class BehaviorNameConverter : JsonConverter<Behavior>
+{
+    public override Behavior Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var text = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+        foreach (var name in Enum.GetNames<Behavior>())
+        {
+            if (string.Equals(name, text?.Trim(), StringComparison.OrdinalIgnoreCase))
+                return Enum.Parse<Behavior>(name);
+        }
+        throw new JsonException($"\"{text ?? reader.TokenType.ToString()}\" isn't a behavior. Use {string.Join(", ", Enum.GetNames<Behavior>())}.");
+    }
+
+    public override void Write(Utf8JsonWriter writer, Behavior value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
 }

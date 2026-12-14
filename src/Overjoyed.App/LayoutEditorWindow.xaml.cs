@@ -218,7 +218,8 @@ public partial class LayoutEditorWindow : Window
             return true;
         }
 
-        var problems = _draft.Check(_entries.Where(x => x != _original).Select(x => x.Layout.Name)).ToList();
+        var problems = _draft.Check(_entries.Where(x => x != _original).Select(x => x.Layout.Name),
+            trigger => _options.FindTrigger(trigger)?.IsMove == true).ToList();
         var layout = _draft.ToLayout();
         if (problems.Count > 0)
         {

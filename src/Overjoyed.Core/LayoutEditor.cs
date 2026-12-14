@@ -120,7 +120,9 @@ public sealed class LayoutDraft
     /// Everything that stops this layout from being saved; empty means it can be saved.
     /// otherLayoutNames: the names of all the other layouts (not this one), to catch a name that's already used.
     /// </summary>
-    public IReadOnlyList<string> Check(IEnumerable<string> otherLayoutNames)
+    /// <param name="isMoveTrigger">Says which triggers send Move. Scale only matters for those, so it's only checked
+    /// there (a press binding's scale can't even be edited). Null = check every binding's scale.</param>
+    public IReadOnlyList<string> Check(IEnumerable<string> otherLayoutNames, Func<string, bool>? isMoveTrigger = null)
     {
         ArgumentNullException.ThrowIfNull(otherLayoutNames);
         var problems = new List<string>();
@@ -133,7 +135,10 @@ public sealed class LayoutDraft
 
         for (int i = 0; i < _bindings.Count; i++)
         {
-            if (!(_bindings[i].Scale > 0) || float.IsInfinity(_bindings[i].Scale))
+            var b = _bindings[i];
+            if (string.IsNullOrWhiteSpace(b.Trigger) || string.IsNullOrWhiteSpace(b.Output) || string.IsNullOrWhiteSpace(b.Control))
+                problems.Add($"Binding {i + 1}: pick a trigger, an output and a control.");
+            if ((isMoveTrigger is null || isMoveTrigger(b.Trigger)) && (!(b.Scale > 0) || float.IsInfinity(b.Scale)))
                 problems.Add($"Binding {i + 1}: scale must be a number above 0.");
 
             var first = _bindings.FindIndex(0, i, b => SameAction(b, _bindings[i]));
@@ -172,7 +177,9 @@ public sealed class LayoutDraft
         return false;
     }
 
-    public static string FormatScale(float scale) => scale.ToString("0.###", CultureInfo.CurrentCulture);
+    // "R": the shortest text that reads back as the same number, so showing and saving a scale never changes it
+    // (0.0004 used to show as "0", which then couldn't be saved).
+    public static string FormatScale(float scale) => scale.ToString("R", CultureInfo.CurrentCulture);
 
     // Two bindings that drive the same control from the same trigger. Behavior and scale don't matter: two of them
     // would fight over the control (and the engine tracks held controls by output and control only).

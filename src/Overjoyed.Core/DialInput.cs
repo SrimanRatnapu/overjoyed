@@ -38,6 +38,9 @@ public sealed class DialInput : IInputModule
 
     public TimeProvider Time { get; }
 
+    /// <summary>The longest DwellTime allowed.</summary>
+    public static readonly TimeSpan MaxDwellTime = TimeSpan.FromMinutes(1);
+
     public int SliceCount { get; init; } = 4;
 
     /// <summary>Radius of the centre area where nothing is pressed, in pixels.</summary>
@@ -53,6 +56,9 @@ public sealed class DialInput : IInputModule
         set
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
+            // Far beyond any real dwell (the app offers up to 1.2 s), and well inside what a timer can hold: a huge
+            // value used to throw halfway through a pointer move and lose the old slice's Release.
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxDwellTime);
             lock (_lock)
             {
                 _dwellTime = value;
