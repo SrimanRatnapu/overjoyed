@@ -7,6 +7,9 @@ public sealed class KeyboardOutput : IOutputModule
 {
     public string Id => "keyboard";
     public string DisplayName => "Keyboard";
+
+    /// <summary>What a list shows and Narrator reads for this output.</summary>
+    public override string ToString() => DisplayName;
     public IReadOnlyList<string> Controls => KeyNames.All;
 
     public void Start() { }
@@ -36,6 +39,9 @@ public sealed class MouseOutput : IOutputModule, IHasMoveControls
 {
     public string Id => "mouse";
     public string DisplayName => "Mouse";
+
+    /// <summary>What a list shows and Narrator reads for this output.</summary>
+    public override string ToString() => DisplayName;
     public IReadOnlyList<string> Controls { get; } = Array.AsReadOnly(new[] { "Left", "Right", "Middle", "Cursor" });
 
     public IReadOnlyList<string> MoveControls { get; } = Array.AsReadOnly(new[] { "Cursor" });

@@ -20,7 +20,7 @@
                  Text="Pick a layout and press Start. Hover the dial in the corner of the screen to play." />
 
       <Label Content="_Layout" Target="{Binding ElementName=LayoutPicker}" />
-      <ComboBox x:Name="LayoutPicker" DisplayMemberPath="Name" />
+      <ComboBox x:Name="LayoutPicker" AutomationProperties.Name="Layout" DisplayMemberPath="Name" />
       <!-- Auto-switch (A4): while running, follow the program in front. The code is in MainWindow.AutoSwitch.cs. -->
       <CheckBox x:Name="AutoSwitch" IsChecked="True" Margin="0,8,0,0"
                 Checked="AutoSwitch_Changed" Unchecked="AutoSwitch_Changed"
@@ -36,7 +36,7 @@
               ToolTip="Make, change and delete layouts. Only while stopped." />
 
       <Label Content="_Theme" Target="{Binding ElementName=ThemePicker}" />
-      <ComboBox x:Name="ThemePicker" SelectionChanged="ThemePicker_SelectionChanged">
+      <ComboBox x:Name="ThemePicker" AutomationProperties.Name="Theme" SelectionChanged="ThemePicker_SelectionChanged">
         <ComboBoxItem Content="Dark" Tag="Dark" IsSelected="True" />
         <ComboBoxItem Content="Light" Tag="Light" />
         <ComboBoxItem Content="High contrast" Tag="HighContrast" />
@@ -58,7 +58,7 @@
                     AutomationProperties.HelpText="While on, the arrow keys move the dial (Ctrl for small steps) and you can drag it. Hovering the dial doesn't press anything."
                     ToolTip="Arrow keys move the dial, Ctrl+arrow in small steps. You can also drag it. Esc to finish." />
       <Label Content="D_well time" Target="{Binding ElementName=DwellPicker}" />
-      <ComboBox x:Name="DwellPicker"
+      <ComboBox x:Name="DwellPicker" AutomationProperties.Name="Dwell time"
                 AutomationProperties.HelpText="How long the pointer must stay on a slice before it presses. Off presses at once."
                 ToolTip="How long the pointer must stay on a slice before it presses." />
 

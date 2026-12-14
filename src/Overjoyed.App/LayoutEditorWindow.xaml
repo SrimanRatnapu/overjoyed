@@ -19,7 +19,7 @@
       <Label Target="{Binding ElementName=LayoutPicker}">
         <AccessText Text="La_yout" />
       </Label>
-      <ComboBox x:Name="LayoutPicker" SelectionChanged="LayoutPicker_SelectionChanged" />
+      <ComboBox x:Name="LayoutPicker" AutomationProperties.Name="Layout" SelectionChanged="LayoutPicker_SelectionChanged" />
       <WrapPanel Margin="0,8,0,0">
         <Button Content="_New" Margin="0,0,8,8" Click="New_Click"
                 ToolTip="Start a new, empty layout." />
@@ -32,12 +32,12 @@
       <Label Target="{Binding ElementName=NameBox}">
         <AccessText Text="Na_me" />
       </Label>
-      <TextBox x:Name="NameBox" MaxLength="100" />
+      <TextBox x:Name="NameBox" AutomationProperties.Name="Name" MaxLength="100" />
 
       <Label Target="{Binding ElementName=GamesBox}">
         <AccessText TextWrapping="Wrap" Text="_Games: program names that switch to this layout, separated by commas" />
       </Label>
-      <TextBox x:Name="GamesBox" AutomationProperties.HelpText="For example: notepad, ShotgunKing" />
+      <TextBox x:Name="GamesBox" AutomationProperties.Name="Games" AutomationProperties.HelpText="For example: notepad, ShotgunKing" />
 
       <Label Target="{Binding ElementName=BindingList}">
         <AccessText Text="_Bindings" />
@@ -72,28 +72,28 @@
         <Label Target="{Binding ElementName=TriggerPicker}">
           <AccessText Text="_Trigger" />
         </Label>
-        <ComboBox x:Name="TriggerPicker" SelectionChanged="TriggerPicker_SelectionChanged" />
+        <ComboBox x:Name="TriggerPicker" AutomationProperties.Name="Trigger" SelectionChanged="TriggerPicker_SelectionChanged" />
 
         <Label Target="{Binding ElementName=OutputPicker}">
           <AccessText Text="_Output" />
         </Label>
-        <ComboBox x:Name="OutputPicker" DisplayMemberPath="DisplayName" SelectionChanged="OutputPicker_SelectionChanged" />
+        <ComboBox x:Name="OutputPicker" AutomationProperties.Name="Output" DisplayMemberPath="DisplayName" SelectionChanged="OutputPicker_SelectionChanged" />
 
         <Label Target="{Binding ElementName=ControlPicker}">
           <AccessText Text="Cont_rol" />
         </Label>
-        <ComboBox x:Name="ControlPicker" />
+        <ComboBox x:Name="ControlPicker" AutomationProperties.Name="Control" />
 
         <Label Target="{Binding ElementName=BehaviorPicker}">
           <AccessText TextWrapping="Wrap" Text="Be_havior (for presses)" />
         </Label>
-        <ComboBox x:Name="BehaviorPicker"
+        <ComboBox x:Name="BehaviorPicker" AutomationProperties.Name="Behavior"
                   AutomationProperties.HelpText="Hold: held while the trigger is. Tap: pressed and let go once. Toggle: first press holds, the next lets go." />
 
         <Label Target="{Binding ElementName=ScaleBox}">
           <AccessText TextWrapping="Wrap" Text="Scal_e (for sticks: 1 is normal, 2 is twice as far)" />
         </Label>
-        <TextBox x:Name="ScaleBox" />
+        <TextBox x:Name="ScaleBox" AutomationProperties.Name="Scale" />
       </StackPanel>
       <WrapPanel Margin="0,16,0,0">
         <Button Content="_Add" Margin="0,0,8,8" Click="Add_Click"

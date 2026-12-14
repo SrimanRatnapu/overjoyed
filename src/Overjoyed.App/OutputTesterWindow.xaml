@@ -15,15 +15,22 @@
                  Text="Pick a control and press Try it. Buttons and keys are held for one second. Sticks and the mouse cursor move up, right, down and left. To test keys or clicks in another program, choose a wait and switch to that program." />
 
       <Label Content="_Output" Target="{Binding ElementName=OutputPicker}" />
-      <ComboBox x:Name="OutputPicker" DisplayMemberPath="DisplayName"
+      <ComboBox x:Name="OutputPicker" AutomationProperties.Name="Output" DisplayMemberPath="DisplayName"
                 SelectionChanged="OutputPicker_SelectionChanged" />
 
       <Label Content="_Control" Target="{Binding ElementName=ControlList}" />
       <ListBox x:Name="ControlList" MinHeight="120" MaxHeight="280"
-               AutomationProperties.Name="Control" />
+               AutomationProperties.Name="Control" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <!-- Long rows wrap at big text sizes instead of needing sideways scrolling. -->
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
 
       <Label Content="_Wait first" Target="{Binding ElementName=WaitPicker}" />
-      <ComboBox x:Name="WaitPicker">
+      <ComboBox x:Name="WaitPicker" AutomationProperties.Name="Wait first">
         <ComboBoxItem Content="No wait" Tag="0" />
         <ComboBoxItem Content="3 seconds" Tag="3" />
         <ComboBoxItem Content="5 seconds" Tag="5" />

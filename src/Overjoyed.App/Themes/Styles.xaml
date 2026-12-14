@@ -119,16 +119,18 @@
             </ToggleButton>
             <!-- The chosen item. The right margin leaves room for the arrow. -->
             <Grid Margin="0,0,32,0" IsHitTestVisible="False">
-              <Grid.Resources>
-                <!-- Long items wrap at big text sizes instead of being cut off. -->
-                <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
-              </Grid.Resources>
               <ContentPresenter IsHitTestVisible="False" Margin="{TemplateBinding Padding}"
                                 Content="{TemplateBinding SelectionBoxItem}"
                                 ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                 ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                 ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
-                                HorizontalAlignment="Left" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                HorizontalAlignment="Left" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                <!-- Long items wrap at big text sizes instead of being cut off. It has to be here, on the presenter:
+                     the lookup for the text it makes stops at the presenter, so a style higher up is never found. -->
+                <ContentPresenter.Resources>
+                  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                </ContentPresenter.Resources>
+              </ContentPresenter>
             </Grid>
             <Popup x:Name="PART_Popup" Placement="Bottom" Focusable="False" AllowsTransparency="True"
                    IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="None">
@@ -262,6 +264,11 @@
               <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentBrush}" />
               <Setter Property="Foreground" Value="{DynamicResource WindowBackgroundBrush}" />
             </Trigger>
+            <!-- Focus drawn inside the row: the outside ring (StrongFocus) is clipped by the list's edges. -->
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+              <Setter TargetName="Row" Property="BorderThickness" Value="3" />
+            </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -370,6 +377,115 @@
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+  </Style>
+
+  <!-- Tooltips: Windows' own ones are small (about 12 px) and ignore the theme. These use the theme and the text size
+       of the control they belong to, and wrap. -->
+  <Style TargetType="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="FontSize" Value="{Binding PlacementTarget.FontSize, RelativeSource={RelativeSource Self}}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToolTip">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}"
+                  MaxWidth="480">
+            <ContentPresenter>
+              <ContentPresenter.Resources>
+                <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+              </ContentPresenter.Resources>
+            </ContentPresenter>
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Scroll bars: Windows' own ones are light grey in every theme, with a thumb hard to see (1.4:1). These use the
+       theme: the thumb is the control border colour on the control background (at least 3:1). No arrow buttons: the
+       mouse wheel, clicking the track and the keyboard all still scroll. -->
+  <Style x:Key="ScrollBarPage" TargetType="RepeatButton">
+    <Setter Property="OverridesDefaultStyle" Value="True" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RepeatButton">
+          <Border Background="Transparent" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="ScrollBarThumb" TargetType="Thumb">
+    <Setter Property="OverridesDefaultStyle" Value="True" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Thumb">
+          <Border x:Name="Knob" CornerRadius="4" Margin="3" Background="{DynamicResource ControlBorderBrush}" />
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Knob" Property="Background" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+            <Trigger Property="IsDragging" Value="True">
+              <Setter TargetName="Knob" Property="Background" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <ControlTemplate x:Key="VerticalScrollBar" TargetType="ScrollBar">
+    <Border Background="{TemplateBinding Background}">
+      <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
+        <Track.DecreaseRepeatButton>
+          <RepeatButton Style="{StaticResource ScrollBarPage}" Command="ScrollBar.PageUpCommand" />
+        </Track.DecreaseRepeatButton>
+        <Track.IncreaseRepeatButton>
+          <RepeatButton Style="{StaticResource ScrollBarPage}" Command="ScrollBar.PageDownCommand" />
+        </Track.IncreaseRepeatButton>
+        <Track.Thumb>
+          <Thumb Style="{StaticResource ScrollBarThumb}" />
+        </Track.Thumb>
+      </Track>
+    </Border>
+  </ControlTemplate>
+
+  <ControlTemplate x:Key="HorizontalScrollBar" TargetType="ScrollBar">
+    <Border Background="{TemplateBinding Background}">
+      <Track x:Name="PART_Track" Orientation="Horizontal" IsDirectionReversed="False">
+        <Track.DecreaseRepeatButton>
+          <RepeatButton Style="{StaticResource ScrollBarPage}" Command="ScrollBar.PageLeftCommand" />
+        </Track.DecreaseRepeatButton>
+        <Track.IncreaseRepeatButton>
+          <RepeatButton Style="{StaticResource ScrollBarPage}" Command="ScrollBar.PageRightCommand" />
+        </Track.IncreaseRepeatButton>
+        <Track.Thumb>
+          <Thumb Style="{StaticResource ScrollBarThumb}" />
+        </Track.Thumb>
+      </Track>
+    </Border>
+  </ControlTemplate>
+
+  <Style TargetType="ScrollBar">
+    <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}" />
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="Auto" />
+    <Setter Property="Template" Value="{StaticResource VerticalScrollBar}" />
+    <Style.Triggers>
+      <Trigger Property="Orientation" Value="Horizontal">
+        <Setter Property="Width" Value="Auto" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Template" Value="{StaticResource HorizontalScrollBar}" />
+      </Trigger>
+    </Style.Triggers>
   </Style>
 
   <Style TargetType="Label">

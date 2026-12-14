@@ -99,7 +99,8 @@ Put any logic that doesn't need Windows (maths, state) in `Overjoyed.Core` and t
 ## Accessibility rules (non-negotiable)
 
 - Every screen is fully usable with the **keyboard alone** (Tab, arrows, Enter, Esc). Focus is always visible.
-- Every control has a **name Narrator reads** (`Label Target=` or `AutomationProperties.Name`).
+- Every control has a **name Narrator reads**: set `AutomationProperties.Name` (a `Label Target=` gives the access key
+  but not the name). Items in lists are read by their `ToString()`, so override it on anything a list shows.
 - **Colours only via theme brushes** (`{DynamicResource ...}`), never hard-coded. Every theme defines every brush.
 - **Text scales** (the Text size slider) and layouts must still fit at the largest size.
 - The dial never needs a precise click: hover works, and dwell is planned.

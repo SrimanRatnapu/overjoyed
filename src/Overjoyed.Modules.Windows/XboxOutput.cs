@@ -35,6 +35,9 @@ public sealed class XboxOutput : IOutputModule, IHasMoveControls
     public string Id => "xbox";
     public string DisplayName => "Virtual Xbox controller";
 
+    /// <summary>What a list shows and Narrator reads for this output.</summary>
+    public override string ToString() => DisplayName;
+
     public IReadOnlyList<string> Controls => XboxControls.All;
 
     public IReadOnlyList<string> MoveControls => XboxControls.Sticks;

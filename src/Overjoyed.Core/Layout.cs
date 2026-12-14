@@ -39,6 +39,9 @@ public sealed class Layout
 {
     public string Name { get; set; } = "Untitled";
 
+    /// <summary>The name: what a list shows and Narrator reads for this layout.</summary>
+    public override string ToString() => Name;
+
     /// <summary>Process names (without .exe) that should switch to this layout automatically.</summary>
     public List<string> Games { get; set; } = new();
 
