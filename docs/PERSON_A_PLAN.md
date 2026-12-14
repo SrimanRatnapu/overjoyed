@@ -82,23 +82,47 @@ Nothing here changes the interfaces in `Modules.cs`.
 
 ## A3. Polish the dial overlay · Dec 17–21
 
-**Claude**
-- **Size and position:** a *Dial size* slider and a *Move dial* mode in the main window. In that mode, arrow keys
-  nudge the dial and you can also drag it.
-  - Dragging is never the only way, because hover-only users can't drag.
-  - Saved to `%AppData%\Overjoyed\settings.json`.
-  - On load, the dial is pulled back on screen if its monitor is gone. That's Core maths, unit-tested.
-- **Dwell:** a *Dwell time* setting (off, or 200–1500 ms) in `DialInput`. A slice only presses after the pointer
-  stays in it for that long, and the slice fills up to show progress. It uses `TimeProvider`, so tests use a fake
-  clock. That needs the `Microsoft.Extensions.TimeProvider.Testing` package, which B4 also adds, so whoever is
-  first adds it.
-- The no-focus code is already there (`WS_EX_NOACTIVATE`).
+**Claude** (done Dec 14)
+- **Settings file** (`AppSettings` and `SettingsStore` in Core): dial position and size, dwell time, theme, text size,
+  and an `AutoSwitch` flag for A4. Saved to `%AppData%\Overjoyed\settings.json` half a second after a change, and when
+  the app closes.
+  - A missing file gives the defaults. So does a broken one, and the status line says so.
+  - Unknown properties are ignored, so an older app can read a newer file. Values out of range are clamped.
+- **Dial section** in the main window, under *Text size*. The theme and text size are now remembered too.
+  - *Dial size* slider (Alt+Z), 160–480, changes the dial at once.
+  - *Move dial* toggle (Alt+M). While it's on, the dial shows a dashed ring and the word "Move", and hovering
+    doesn't press anything.
+    - With the toggle focused, the arrow keys move the dial 10 px (Ctrl+arrow: 1 px) and the status line says where
+      it is. Esc ends move mode. You can also drag the dial, but you never have to.
+    - It works before Start: the dial shows up to be placed, and goes away again when move mode ends.
+  - *Dwell time* (Alt+W): Off, 300, 500, 800 or 1200 ms.
+- **Placement** (`DialPlacement` in Core, unit-tested). The default is the bottom-right corner of the primary screen,
+  24 px from the edges. A saved position is pulled back on screen at startup and when a monitor is plugged in or out.
+  The saved position is kept, so the dial returns to the second monitor when it's back.
+  - Known limit: "on screen" means inside the box around all monitors. With monitors of different sizes, the dial
+    can end up in a corner of that box that no monitor shows. The arrow keys can still bring it back.
+- **Dwell** in `DialInput`. Off by default, so nothing changes for existing users.
+  - A slice presses only if the pointer is still in it when the dwell time is up. Leaving it first sends nothing.
+  - The waiting slice gets an outline and fills from the centre outwards.
+  - The timer is a one-shot `TimeProvider` timer, so the tests use a fake clock. The press comes from a timer thread
+    and goes through the engine's lock.
+- The dial's dead zone now grows and shrinks with the dial.
+- The no-focus code is unchanged (`WS_EX_NOACTIVATE`, `ShowActivated="False"`). Dragging is done by hand with mouse
+  capture, not `DragMove`, so there's no move loop that could activate the window.
 
-**You**
-- With Notepad focused, hover and click the dial. Notepad must keep focus: the caret keeps blinking and typing
-  still goes to Notepad.
-- Repeat in the game.
-- Try 2 monitors and 150% display scaling if you have them.
+**You (Windows)**
+- **Focus test:** focus Notepad, then hover the dial, click it, and drag it in move mode. The caret must keep blinking
+  in Notepad, and typing must still go there. Then repeat in Shotgun King.
+- With the keyboard only:
+  - Alt+Z and the arrow keys: the dial grows and shrinks.
+  - Alt+M: the dial shows "Move". The arrow keys and Ctrl+arrow move it, and the status line says where it is.
+    Esc ends move mode. Try it once before Start and once while running (hovering must not press anything).
+- Drag the dial in move mode.
+- Set *Dwell time* to 800 ms, Start, and hover a slice in Notepad. Nothing should type until the slice has filled.
+  Leaving early should type nothing, and nothing should stay held.
+- Close and reopen the app: the dial's size, place and dwell, the theme and the text size should all be kept.
+- All three themes, the smallest dial and the biggest text size: is "Move" readable?
+- If you have them: 2 monitors (put the dial on the second one, then unplug it) and 150% display scaling.
 
 ---
 

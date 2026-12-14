@@ -50,6 +50,9 @@ buttons when you stop or switch layouts, so nothing gets stuck.
 4. Run `src/Overjoyed.App` (F5 in Visual Studio). Pick **Keyboard test (Notepad)**, press Start,
    open Notepad, and hover the dial in the bottom-right corner. You should see W/D/S/A typed.
 5. To check each output by hand, press **Test outputs…** and follow [docs/OUTPUT_CHECKLIST.md](docs/OUTPUT_CHECKLIST.md).
+6. To change the dial, use the **Dial** section of the main window: *Dial size*, *Move dial* (then the arrow keys
+   move it, or drag it with the mouse; Esc to finish) and *Dwell time* (a slice only presses after the pointer has
+   stayed on it that long). These, the theme and the text size are saved in `%AppData%\Overjoyed\settings.json`.
 
 **On Mac/Linux** the whole solution builds and the tests run too (`dotnet build Overjoyed.slnx`,
 `dotnet test Overjoyed.slnx`). The app itself only runs on Windows, and the few tests that load the ViGEm library
