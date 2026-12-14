@@ -1,0 +1,182 @@
+using Overjoyed.Core;
+
+namespace Overjoyed.Core.Tests;
+
+public sealed class SettingsTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "overjoyed-test-" + Guid.NewGuid());
+    private string FilePath => Path.Combine(_folder, "Overjoyed", "settings.json");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
+
+    private AppSettings LoadFrom(string json, out string? problem)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, json);
+        return new SettingsStore(FilePath).Load(out problem);
+    }
+
+    private static void AssertDefaults(AppSettings settings)
+    {
+        Assert.Null(settings.DialLeft);
+        Assert.Null(settings.DialTop);
+        Assert.Equal(260, settings.DialSize);
+        Assert.Equal(0, settings.DwellMilliseconds);
+        Assert.Null(settings.Theme);
+        Assert.Equal(16, settings.TextSize);
+        Assert.True(settings.AutoSwitch);
+    }
+
+    [Fact]
+    public void New_settings_have_the_defaults() => AssertDefaults(new AppSettings());
+
+    [Fact]
+    public void A_missing_file_gives_the_defaults_and_no_problem()
+    {
+        var settings = new SettingsStore(FilePath).Load(out var problem);
+
+        AssertDefaults(settings);
+        Assert.Null(problem);
+    }
+
+    [Theory]
+    [InlineData("{ this is not json")]
+    [InlineData("")]
+    [InlineData("[1, 2, 3]")]
+    [InlineData("""{ "dialSize": "big" }""")]
+    [InlineData("""{ "autoSwitch": 7 }""")]
+    public void A_broken_file_gives_the_defaults_and_says_so(string json)
+    {
+        var settings = LoadFrom(json, out var problem);
+
+        AssertDefaults(settings);
+        Assert.NotNull(problem);
+        Assert.Contains("defaults", problem);
+    }
+
+    [Fact]
+    public void A_null_file_gives_the_defaults() => AssertDefaults(LoadFrom("null", out _));
+
+    [Fact]
+    public void Settings_survive_a_save_and_load()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(new AppSettings
+        {
+            DialLeft = 100.5, DialTop = -1200, DialSize = 300, DwellMilliseconds = 800,
+            Theme = "Light", TextSize = 24, AutoSwitch = false,
+        });
+
+        var copy = store.Load(out var problem);
+
+        Assert.Null(problem);
+        Assert.Equal((100.5, -1200.0, 300.0, 800, "Light", 24.0, false),
+            (copy.DialLeft, copy.DialTop, copy.DialSize, copy.DwellMilliseconds, copy.Theme, copy.TextSize, copy.AutoSwitch));
+        Assert.False(File.Exists(FilePath + ".tmp"));
+    }
+
+    [Fact]
+    public void Saving_twice_overwrites()
+    {
+        var store = new SettingsStore(FilePath);
+        store.Save(new AppSettings { DialSize = 300 });
+        store.Save(new AppSettings { DialSize = 400 });
+
+        Assert.Equal(400, store.Load().DialSize);
+    }
+
+    [Fact]
+    public void Unknown_properties_are_ignored()
+    {
+        var settings = LoadFrom("""
+            // written by a newer version
+            { "dialSize": 300, "somethingNew": { "a": [1, 2] }, "laserColour": "red", }
+            """, out var problem);
+
+        Assert.Null(problem);
+        Assert.Equal(300, settings.DialSize);
+    }
+
+    [Fact]
+    public void Property_names_ignore_letter_case() =>
+        Assert.Equal(300, LoadFrom("""{ "DIALSIZE": 300 }""", out _).DialSize);
+
+    [Theory]
+    [InlineData(50, 160)]
+    [InlineData(1000, 480)]
+    [InlineData(333, 333)]
+    public void Dial_size_is_clamped(double saved, double expected) =>
+        Assert.Equal(expected, SettingsStore.Parse($$"""{ "dialSize": {{saved}} }""").DialSize);
+
+    [Theory]
+    [InlineData(2, 14)]
+    [InlineData(99, 36)]
+    public void Text_size_is_clamped(double saved, double expected) =>
+        Assert.Equal(expected, SettingsStore.Parse($$"""{ "textSize": {{saved}} }""").TextSize);
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(99999, 3000)]
+    [InlineData(650, 650)]
+    public void Dwell_is_clamped(int saved, int expected) =>
+        Assert.Equal(expected, SettingsStore.Parse($$"""{ "dwellMilliseconds": {{saved}} }""").DwellMilliseconds);
+
+    [Fact]
+    public void Not_a_number_becomes_the_default()
+    {
+        var settings = SettingsStore.Parse("""{ "dialSize": "NaN", "textSize": "NaN", "dialLeft": "Infinity", "dialTop": 5 }""");
+
+        Assert.Equal(260, settings.DialSize);
+        Assert.Equal(16, settings.TextSize);
+        Assert.Null(settings.DialLeft);
+        Assert.Null(settings.DialTop);
+    }
+
+    [Fact]
+    public void Half_a_position_means_the_default_corner()
+    {
+        var settings = SettingsStore.Parse("""{ "dialLeft": 100 }""");
+
+        Assert.Null(settings.DialLeft);
+        Assert.Null(settings.DialTop);
+    }
+
+    [Theory]
+    [InlineData("highcontrast", "HighContrast")]
+    [InlineData("Dark", "Dark")]
+    [InlineData("Purple", null)]
+    public void Theme_names_are_checked(string saved, string? expected) =>
+        Assert.Equal(expected, SettingsStore.Parse($$"""{ "theme": "{{saved}}" }""").Theme);
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(100, 0)]
+    [InlineData(200, 300)]
+    [InlineData(650, 500)]
+    [InlineData(1000, 800)]
+    [InlineData(3000, 1200)]
+    public void NearestDwellChoice_picks_the_closest_entry(int milliseconds, int expected) =>
+        Assert.Equal(expected, AppSettings.NearestDwellChoice(milliseconds));
+
+    [Fact]
+    public void The_default_path_is_in_the_app_data_folder()
+    {
+        var path = SettingsStore.DefaultPath;
+
+        Assert.Equal("settings.json", Path.GetFileName(path));
+        Assert.Equal("Overjoyed", Path.GetFileName(Path.GetDirectoryName(path)));
+    }
+
+    [Fact]
+    public void Clone_is_a_separate_copy()
+    {
+        var settings = new AppSettings { DialSize = 300 };
+        var copy = settings.Clone();
+        copy.DialSize = 400;
+
+        Assert.Equal(300, settings.DialSize);
+    }
+}
