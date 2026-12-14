@@ -15,8 +15,14 @@ public sealed class Engine
     private readonly HashSet<(string Output, string Control)> _held = new();
     // Sticks (and the like) currently pushed away from the centre, so a layout switch or Stop can centre them.
     private readonly HashSet<(string Output, string Control)> _moved = new();
-    // Tap presses waiting for their release (see TapTime).
-    private readonly Dictionary<(string Output, string Control), ITimer> _taps = new();
+    // Taps in progress: down and waiting for their release, or (after a quick second tap) up for TapGap before
+    // pressing again. See TapTime.
+    private readonly Dictionary<(string Output, string Control), TapState> _taps = new();
+    // What the inputs are doing right now (after processors), whatever the layout: triggers pressed and not yet
+    // released, and the last position of each stick that's away from the centre. A layout switch re-applies these
+    // to the new layout, so a slice still held, or a stick still pushed, keeps working.
+    private readonly HashSet<string> _activeTriggers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (float X, float Y)> _lastMoves = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _lock = new();
     private readonly TimeProvider _time;
 
@@ -39,6 +45,12 @@ public sealed class Engine
     /// </summary>
     public TimeSpan TapTime { get; init; } = TimeSpan.FromMilliseconds(50);
 
+    /// <summary>
+    /// A second tap while the first is still down lets go for this long before pressing again: a game that reads the
+    /// state once a frame would otherwise see one long press, and miss the second tap.
+    /// </summary>
+    public TimeSpan TapGap { get; init; } = TimeSpan.FromMilliseconds(20);
+
     /// <summary>Human-readable messages (problems, status). Show these in the UI.</summary>
     public event Action<string>? Log;
 
@@ -47,13 +59,24 @@ public sealed class Engine
         get { lock (_lock) return _layout; }
     }
 
-    /// <summary>Switch to another layout. Anything held by the old layout is released first.</summary>
+    /// <summary>
+    /// Switch to another layout. Anything held by the old layout is released first. Then whatever the inputs are still
+    /// doing (a slice still pressed, a stick still pushed) is applied to the new layout's Hold bindings and sticks,
+    /// so it keeps working without having to let go and press again. (Taps and toggles aren't repeated.)
+    /// </summary>
     public void UseLayout(Layout layout)
     {
         lock (_lock)
         {
             ReleaseAll();
             _layout = layout;
+            foreach (var binding in layout.Bindings)
+            {
+                if (binding.Behavior == Behavior.Hold && _activeTriggers.Contains(binding.Trigger))
+                    Safely(() => Apply(binding, new Signal(binding.Trigger, SignalKind.Press)), $"{binding.Output} {binding.Control}");
+                if (_lastMoves.TryGetValue(binding.Trigger, out var at))
+                    Safely(() => Apply(binding, new Signal(binding.Trigger, SignalKind.Move, at.X, at.Y)), $"{binding.Output} {binding.Control}");
+            }
         }
         Log?.Invoke($"Layout: {layout.Name}");
     }
@@ -76,10 +99,25 @@ public sealed class Engine
             }
         }
 
+        lock (_lock)
+        {
+            _activeTriggers.Clear();
+            _lastMoves.Clear();
+        }
+
+        // An input that fails to start (e.g. no gamepad driver) is reported and left out; the others still work.
         foreach (var input in _inputs)
         {
             input.SignalRaised += Handle;
-            input.Start();
+            try
+            {
+                input.Start();
+            }
+            catch (Exception ex)
+            {
+                input.SignalRaised -= Handle;
+                Log?.Invoke($"{input.DisplayName} is unavailable: {ex.Message}");
+            }
         }
 
         _running = true;
@@ -96,7 +134,12 @@ public sealed class Engine
                 Safely(input.Stop, $"Stopping {input.DisplayName}");
             }
 
-            lock (_lock) ReleaseAll();
+            lock (_lock)
+            {
+                ReleaseAll();
+                _activeTriggers.Clear();
+                _lastMoves.Clear();
+            }
 
             // One output failing to stop (e.g. the virtual pad's driver went away) mustn't keep the others running.
             foreach (var output in _startedOutputs) Safely(output.Stop, $"Stopping {output.DisplayName}");
@@ -116,8 +159,25 @@ public sealed class Engine
             Signal? current = signal;
             foreach (var processor in _processors)
             {
-                current = processor.Process(current);
+                try
+                {
+                    current = processor.Process(current);
+                }
+                catch (Exception ex)
+                {
+                    // A broken processor mustn't throw into the input's thread: drop this signal and say so.
+                    try { Log?.Invoke($"A processor failed: {ex.Message}"); } catch (Exception) { }
+                    return;
+                }
                 if (current is null) return; // a processor dropped it
+            }
+
+            switch (current.Kind)
+            {
+                case SignalKind.Press: _activeTriggers.Add(current.TriggerId); break;
+                case SignalKind.Release: _activeTriggers.Remove(current.TriggerId); break;
+                case SignalKind.Move when current.X == 0 && current.Y == 0: _lastMoves.Remove(current.TriggerId); break;
+                case SignalKind.Move: _lastMoves[current.TriggerId] = (current.X, current.Y); break;
             }
 
             foreach (var binding in _layout.Bindings)
@@ -153,16 +213,22 @@ public sealed class Engine
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Tap:
-                // A tap still waiting for its release is let go first, so a quick second tap is a second press.
-                if (_taps.Remove(key, out var waiting))
+                var tap = new TapState();
+                if (_taps.Remove(key, out var earlier))
                 {
-                    waiting.Dispose();
-                    output.Release(binding.Control);
+                    // A second tap while the first is still down: let go now, and press again after TapGap, so a game
+                    // reading once a frame sees the gap (a second press, not one long one).
+                    earlier.Timer?.Dispose();
+                    if (earlier.Down) output.Release(binding.Control);
+                    tap.Timer = _time.CreateTimer(_ => NextTapStep(key, tap), null, TapGap, Timeout.InfiniteTimeSpan);
                 }
-                output.Press(binding.Control);
-                ITimer? timer = null;
-                timer = _time.CreateTimer(_ => EndTap(key, timer!), null, TapTime, Timeout.InfiniteTimeSpan);
-                _taps[key] = timer;
+                else
+                {
+                    output.Press(binding.Control);
+                    tap.Down = true;
+                    tap.Timer = _time.CreateTimer(_ => NextTapStep(key, tap), null, TapTime, Timeout.InfiniteTimeSpan);
+                }
+                _taps[key] = tap;
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Toggle:
@@ -178,18 +244,39 @@ public sealed class Engine
         }
     }
 
-    // A tap's time is up (on a timer thread). Only if it's still the current tap for that control: a newer tap, a
-    // layout switch or Stop may have released it already.
-    private void EndTap((string Output, string Control) key, ITimer timer)
+    // A tap's next step (on a timer thread): a tap that's down is released and done; one waiting out its gap is
+    // pressed and held for TapTime. Only if it's still the current tap for that control: a newer tap, a layout
+    // switch or Stop may have dealt with it already.
+    private void NextTapStep((string Output, string Control) key, TapState tap)
     {
         lock (_lock)
         {
-            if (!_taps.TryGetValue(key, out var current) || !ReferenceEquals(current, timer)) return;
-            _taps.Remove(key);
-            timer.Dispose();
-            if (_outputs.TryGetValue(key.Output, out var output))
+            if (!_taps.TryGetValue(key, out var current) || !ReferenceEquals(current, tap)) return;
+            tap.Timer?.Dispose();
+            if (!_outputs.TryGetValue(key.Output, out var output))
+            {
+                _taps.Remove(key);
+                return;
+            }
+
+            if (tap.Down)
+            {
+                _taps.Remove(key);
                 Safely(() => output.Release(key.Control), $"{key.Output} {key.Control}");
+            }
+            else
+            {
+                tap.Down = true;
+                Safely(() => output.Press(key.Control), $"{key.Output} {key.Control}");
+                tap.Timer = _time.CreateTimer(_ => NextTapStep(key, tap), null, TapTime, Timeout.InfiniteTimeSpan);
+            }
         }
+    }
+
+    private sealed class TapState
+    {
+        public ITimer? Timer { get; set; }
+        public bool Down { get; set; } // pressed now (false while waiting out TapGap)
     }
 
     // Let go of everything: held and toggled controls, taps still down, and sticks away from the centre. Called with
@@ -204,10 +291,10 @@ public sealed class Engine
         _taps.Clear();
         _moved.Clear();
 
-        foreach (var (key, timer) in taps)
+        foreach (var (key, tap) in taps)
         {
-            timer.Dispose();
-            if (!held.Contains(key)) held.Add(key);
+            tap.Timer?.Dispose();
+            if (tap.Down && !held.Contains(key)) held.Add(key);
         }
         foreach (var (outputId, control) in held)
         {

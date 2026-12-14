@@ -45,7 +45,7 @@ public partial class MainWindow
         }
         _settings.DwellMilliseconds = AppSettings.NearestDwellChoice(_settings.DwellMilliseconds);
         DwellPicker.SelectedIndex = AppSettings.DwellChoices.ToList().IndexOf(_settings.DwellMilliseconds);
-        _dial.DwellTime = _settings.DwellTime;
+        ApplyDwell();
 
         // Auto-switch (A4, MainWindow.AutoSwitch.cs). Safe before Start: its handler does nothing while stopped.
         AutoSwitch.IsChecked = _settings.AutoSwitch;
@@ -64,7 +64,7 @@ public partial class MainWindow
         {
             if (DwellPicker.SelectedItem is not ComboBoxItem { Tag: int ms }) return;
             Remember(s => s.DwellMilliseconds = ms);
-            _dial.DwellTime = _settings.DwellTime;
+            ApplyDwell();
         };
         MoveDial.Checked += (_, _) => StartMoveMode();
         MoveDial.Unchecked += (_, _) => EndMoveMode();
@@ -90,6 +90,14 @@ public partial class MainWindow
         };
 
         if (problem is not null) AddStatus(problem);
+    }
+
+    // Dwell, plus a short grace time with it: with dwell on (players with a tremor), a twitch out of the slice and
+    // back doesn't lose the press or restart the wait.
+    private void ApplyDwell()
+    {
+        _dial.DwellTime = _settings.DwellTime;
+        _dial.GraceTime = _settings.DwellTime > TimeSpan.Zero ? TimeSpan.FromMilliseconds(150) : TimeSpan.Zero;
     }
 
     // Change a setting and save it soon (a slider being dragged changes many times a second).

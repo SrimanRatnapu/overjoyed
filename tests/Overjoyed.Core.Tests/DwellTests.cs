@@ -325,4 +325,154 @@ public class DwellTests
         Assert.Throws<ArgumentOutOfRangeException>(() => _dial.DwellTime = TimeSpan.FromDays(100));
         Assert.Equal(TimeSpan.FromMilliseconds(500), _dial.DwellTime);
     }
+
+    // ---- Hysteresis and grace (found by the gameplay hunt: twitches at an edge dropped held directions) ----
+
+    private static (double X, double Y) At(double degrees, double radius = 100)
+    {
+        var rad = degrees * Math.PI / 180;
+        return (radius * Math.Sin(rad), -radius * Math.Cos(rad));
+    }
+
+    [Fact]
+    public void Jitter_on_a_slice_boundary_doesnt_flip_between_slices()
+    {
+        var dial = new DialInput(_clock);
+        var signals = new List<Signal>();
+        dial.SignalRaised += signals.Add;
+        var random = new Random(1);
+
+        var (x0, y0) = At(30); // well inside north
+        dial.PointerMoved(x0, y0);
+        for (int i = 0; i < 200; i++)
+        {
+            var (x, y) = At(45 + (random.NextDouble() * 6 - 3)); // ±3° around the north/east boundary
+            dial.PointerMoved(x, y);
+        }
+
+        Assert.Equal(new[] { NorthPress }, signals);
+    }
+
+    [Fact]
+    public void Going_clearly_past_the_edge_still_switches_slices()
+    {
+        var dial = new DialInput(_clock);
+        var signals = new List<Signal>();
+        dial.SignalRaised += signals.Add;
+
+        dial.PointerMoved(At(0).X, At(0).Y);
+        dial.PointerMoved(At(60).X, At(60).Y); // 15° past the 45° edge, beyond the 8° hysteresis
+
+        Assert.Equal(new[] { NorthPress, NorthRelease, EastPress }, signals);
+    }
+
+    [Fact]
+    public void Jitter_at_the_dead_zone_edge_doesnt_release_and_press_again()
+    {
+        var dial = new DialInput(_clock);
+        var signals = new List<Signal>();
+        dial.SignalRaised += signals.Add;
+
+        dial.PointerMoved(0, -60);
+        for (int i = 0; i < 50; i++) dial.PointerMoved(0, i % 2 == 0 ? -38 : -42); // around the 40 px dead zone
+
+        Assert.Equal(new[] { NorthPress }, signals);
+
+        dial.PointerMoved(0, -10); // well inside the dead zone: released
+        Assert.Equal(new[] { NorthPress, NorthRelease }, signals);
+    }
+
+    [Fact]
+    public void With_grace_a_short_twitch_out_of_a_pressed_slice_is_forgiven()
+    {
+        _dial.GraceTime = TimeSpan.FromMilliseconds(150);
+        North();
+        Advance(500);
+        Assert.Equal(new[] { NorthPress }, _signals);
+
+        East();              // an 8 ms twitch
+        Advance(8);
+        North();
+        Advance(1000);
+        _dial.PointerLeft(); // off the dial for a moment...
+        Advance(50);
+        North();             // ...and back
+
+        Assert.Equal(new[] { NorthPress }, _signals);
+        Assert.Equal(0, _dial.CurrentSlice);
+    }
+
+    [Fact]
+    public void With_grace_staying_away_longer_does_move()
+    {
+        _dial.GraceTime = TimeSpan.FromMilliseconds(150);
+        North();
+        Advance(500);
+
+        East();
+        Advance(149);
+        Assert.Equal(new[] { NorthPress }, _signals);
+        Advance(1);
+        Assert.Equal(new[] { NorthPress, NorthRelease }, _signals); // east now starts its own dwell
+        Advance(500);
+        Assert.Equal(new[] { NorthPress, NorthRelease, EastPress }, _signals);
+    }
+
+    [Fact]
+    public void With_grace_a_twitch_during_the_wait_keeps_the_waits_start()
+    {
+        _dial.GraceTime = TimeSpan.FromMilliseconds(150);
+        North();
+        Advance(300);
+        East();
+        Advance(20);
+        North();
+        Advance(180); // 500 ms after the first entry
+
+        Assert.Equal(new[] { NorthPress }, _signals);
+    }
+
+    [Fact]
+    public void With_grace_a_wait_that_ends_while_away_presses_on_return_and_not_if_the_pointer_stays_away()
+    {
+        _dial.GraceTime = TimeSpan.FromMilliseconds(150);
+        North();
+        Advance(450);
+        East();
+        Advance(100); // the dwell's time comes while away: nothing yet
+        Assert.Empty(_signals);
+        North();
+        Assert.Equal(new[] { NorthPress }, _signals);
+
+        var other = new DialInput(_clock) { DwellTime = TimeSpan.FromMilliseconds(500), GraceTime = TimeSpan.FromMilliseconds(150) };
+        var otherSignals = new List<Signal>();
+        other.SignalRaised += otherSignals.Add;
+        other.PointerMoved(0, -100);
+        Advance(450);
+        other.PointerLeft();
+        Advance(1000);
+        Assert.Empty(otherSignals);
+    }
+
+    [Fact]
+    public void LetGo_and_Stop_ignore_the_grace_time()
+    {
+        _dial.GraceTime = TimeSpan.FromMilliseconds(150);
+        North();
+        Advance(500);
+
+        _dial.LetGo();
+
+        Assert.Equal(new[] { NorthPress, NorthRelease }, _signals);
+    }
+
+    [Fact]
+    public void IsNear_widens_a_slice_by_the_given_angle()
+    {
+        Assert.True(DialMath.IsNear(At(52).X, At(52).Y, 0, 4, 30, 8));   // 7° past north's edge
+        Assert.False(DialMath.IsNear(At(54).X, At(54).Y, 0, 4, 30, 8));  // 9° past
+        Assert.True(DialMath.IsNear(At(-52).X, At(-52).Y, 0, 4, 30, 8)); // the other side, across 0°/360°
+        Assert.False(DialMath.IsNear(0, -20, 0, 4, 30, 8));              // too close to the centre
+        Assert.False(DialMath.IsNear(double.NaN, 1, 0, 4, 30, 8));
+    }
 }

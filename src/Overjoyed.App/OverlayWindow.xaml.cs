@@ -57,7 +57,7 @@ public partial class OverlayWindow : Window
         Closed += (_, _) =>
         {
             // Let go of a pressed slice and any waiting dwell, whoever closed us (in move mode nothing is pressed).
-            if (!MoveMode) _input.PointerLeft();
+            if (!MoveMode) _input.LetGo();
             _closed = true;
             _input.StateChanged -= OnInputChanged;
             _dwellRedraw.Stop();
@@ -78,7 +78,7 @@ public partial class OverlayWindow : Window
         {
             if (value == _moveMode) return;
             _moveMode = value;
-            if (value) _input.PointerLeft();
+            if (value) _input.LetGo();
             else if (_dragging) Dial.ReleaseMouseCapture();
             Refresh();
         }

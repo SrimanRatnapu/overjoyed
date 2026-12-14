@@ -23,6 +23,8 @@ public sealed class DialInput : IInputModule
     private int? _hover;   // the slice the pointer is in
     private int? _pressed; // the slice that's pressed (with dwell on, only after the pointer has stayed long enough)
     private PendingPress? _pending;
+    private Away? _away;   // the pointer briefly left the hovered slice and may come back (see GraceTime)
+    private TimeSpan _graceTime;
 
     public DialInput() : this(TimeProvider.System) { }
 
@@ -37,6 +39,34 @@ public sealed class DialInput : IInputModule
     public string DisplayName => "On-screen dial";
 
     public TimeProvider Time { get; }
+
+    /// <summary>
+    /// How far (in degrees) the pointer may go past the edge of the slice it's in before it counts as the next slice.
+    /// Stops a pointer resting on a boundary from flipping between two slices (pressing both, again and again).
+    /// </summary>
+    public double HysteresisDegrees { get; init; } = 8;
+
+    /// <summary>
+    /// Once in a slice, the pointer only counts as back in the dead zone below this share of DeadZone: the same idea
+    /// as HysteresisDegrees, for the inner edge.
+    /// </summary>
+    public double ReleaseRadiusFactor { get; init; } = 0.75;
+
+    /// <summary>
+    /// A twitch out of a pressed or waiting slice (to another slice, the dead zone, or off the dial) shorter than this
+    /// is forgiven: nothing is released, and a waiting dwell keeps its time. Zero (the default) = no grace. The app
+    /// turns it on with dwell, for players with a tremor. Stop and LetGo always let go at once.
+    /// </summary>
+    public TimeSpan GraceTime
+    {
+        get { lock (_lock) return _graceTime; }
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, TimeSpan.FromSeconds(1));
+            lock (_lock) _graceTime = value;
+        }
+    }
 
     /// <summary>The longest DwellTime allowed.</summary>
     public static readonly TimeSpan MaxDwellTime = TimeSpan.FromMinutes(1);
@@ -101,23 +131,99 @@ public sealed class DialInput : IInputModule
 
     public void Start() { }
 
-    public void Stop() => PointerLeft();
+    public void Stop() => LetGo();
 
     /// <summary>Pointer position relative to the dial centre, in pixels (+Y is down).</summary>
     public void PointerMoved(double dx, double dy)
     {
-        var slice = DialMath.SliceAt(dx, dy, DeadZone, SliceCount);
+        lock (_lock) Go(SliceWithHysteresis(dx, dy));
+    }
+
+    /// <summary>The pointer left the dial: release the pressed slice and cancel any dwell (after GraceTime, if set).</summary>
+    public void PointerLeft()
+    {
+        lock (_lock) Go(null);
+    }
+
+    /// <summary>Release the pressed slice and cancel any dwell now, without a grace time (Stop, move mode, closing).</summary>
+    public void LetGo()
+    {
         lock (_lock)
         {
-            if (slice == _hover) return;
-            MoveTo(slice);
+            CancelAway();
+            MoveTo(null);
         }
     }
 
-    /// <summary>The pointer left the dial: release the pressed slice and cancel any dwell.</summary>
-    public void PointerLeft()
+    // The slice the pointer counts as in: the raw one, except that the hovered slice holds on until the pointer is
+    // clearly past its edge (see HysteresisDegrees and ReleaseRadiusFactor). Called with the lock held.
+    private int? SliceWithHysteresis(double dx, double dy)
     {
-        lock (_lock) MoveTo(null);
+        var raw = DialMath.SliceAt(dx, dy, DeadZone, SliceCount);
+        if (_hover is int current && raw != current
+            && DialMath.IsNear(dx, dy, current, SliceCount, DeadZone * ReleaseRadiusFactor, HysteresisDegrees))
+            return current;
+        return raw;
+    }
+
+    // The pointer is now in this slice (or none). Called with the lock held.
+    private void Go(int? target)
+    {
+        if (target == _hover)
+        {
+            ComeBack();
+            return;
+        }
+
+        if (_graceTime > TimeSpan.Zero && _hover is not null && (_pressed is not null || _pending is not null))
+        {
+            // Leaving a pressed or waiting slice: wait a moment before believing it.
+            if (_away is null)
+            {
+                var away = new Away(target);
+                _away = away;
+                away.Timer = Time.CreateTimer(OnGraceTimer, away, _graceTime, Timeout.InfiniteTimeSpan);
+            }
+            else
+            {
+                _away.Target = target;
+            }
+            return;
+        }
+
+        CancelAway();
+        MoveTo(target);
+    }
+
+    // The pointer came back to the hovered slice within the grace time: nothing changes, except that a dwell that
+    // ended while it was away presses now.
+    private void ComeBack()
+    {
+        if (_away is null) return;
+        CancelAway();
+        if (_pending is { DueWhileAway: true } pending)
+        {
+            CancelPending();
+            _pressed = pending.Dwell.Slice;
+            Raise(new List<Signal> { new(TriggerFor(pending.Dwell.Slice), SignalKind.Press) });
+        }
+    }
+
+    // The pointer stayed away for the whole grace time: now it really moved. On a timer thread.
+    private void OnGraceTimer(object? state)
+    {
+        lock (_lock)
+        {
+            if (_away is not { } away || !ReferenceEquals(away, state)) return;
+            CancelAway();
+            RaiseSafely(() => MoveTo(away.Target));
+        }
+    }
+
+    private void CancelAway()
+    {
+        _away?.Timer?.Dispose();
+        _away = null;
     }
 
     public string TriggerFor(int slice) =>
@@ -126,6 +232,7 @@ public sealed class DialInput : IInputModule
     // The pointer went into another slice (or the dead zone, or off the dial). Called with the lock held.
     private void MoveTo(int? slice)
     {
+        CancelAway();
         bool changed = _pressed is not null || _pending is not null;
         var signals = new List<Signal>();
 
@@ -170,19 +277,31 @@ public sealed class DialInput : IInputModule
             // Cancelled meanwhile: a timer can still fire just after it's disposed.
             if (_pending is not { } pending || !ReferenceEquals(pending, state)) return;
 
+            // The pointer is briefly away (see GraceTime): press when it comes back, or not at all if it doesn't.
+            if (_away is not null)
+            {
+                pending.DueWhileAway = true;
+                return;
+            }
+
             CancelPending();
             _pressed = pending.Dwell.Slice;
-            try
-            {
-                Raise(new List<Signal> { new(TriggerFor(pending.Dwell.Slice), SignalKind.Press) });
-            }
-            catch (Exception ex)
-            {
-                // Nobody up the stack of a timer thread could handle it: the app would just crash mid-game.
-                // The slice stays pressed, so leaving it still sends the Release. Tell the app (e.g. the pad is gone).
-                try { DwellPressFailed?.Invoke(ex); }
-                catch (Exception) { /* a handler that throws here can't be helped either */ }
-            }
+            RaiseSafely(() => Raise(new List<Signal> { new(TriggerFor(pending.Dwell.Slice), SignalKind.Press) }));
+        }
+    }
+
+    // For timer threads: nobody up the stack could handle an exception, and the app would just crash mid-game. The
+    // state is already final (a pressed slice stays pressed, so leaving it still sends the Release). Tell the app.
+    private void RaiseSafely(Action raise)
+    {
+        try
+        {
+            raise();
+        }
+        catch (Exception ex)
+        {
+            try { DwellPressFailed?.Invoke(ex); }
+            catch (Exception) { /* a handler that throws here can't be helped either */ }
         }
     }
 
@@ -204,6 +323,13 @@ public sealed class DialInput : IInputModule
     private sealed class PendingPress(DialDwell dwell)
     {
         public DialDwell Dwell { get; } = dwell;
+        public ITimer? Timer { get; set; }
+        public bool DueWhileAway { get; set; } // its time came while the pointer was briefly away
+    }
+
+    private sealed class Away(int? target)
+    {
+        public int? Target { get; set; } = target; // where the pointer is now (another slice, or null)
         public ITimer? Timer { get; set; }
     }
 }
@@ -238,5 +364,18 @@ public static class DialMath
 
         double width = 360.0 / sliceCount;
         return (int)((degrees + width / 2) / width) % sliceCount;
+    }
+
+    /// <summary>
+    /// True if (dx, dy) is at least minRadius from the centre and within the slice's angle widened by extraDegrees on
+    /// each side. Used to keep a slice until the pointer is clearly past its edge.
+    /// </summary>
+    public static bool IsNear(double dx, double dy, int slice, int sliceCount, double minRadius, double extraDegrees)
+    {
+        if (!double.IsFinite(dx) || !double.IsFinite(dy) || Math.Sqrt(dx * dx + dy * dy) < minRadius) return false;
+        double degrees = Math.Atan2(dx, -dy) * 180 / Math.PI;
+        double centre = slice * 360.0 / sliceCount;
+        double off = Math.Abs(((degrees - centre) % 360 + 540) % 360 - 180); // 0..180 from the slice's middle
+        return off <= 180.0 / sliceCount + extraDegrees;
     }
 }

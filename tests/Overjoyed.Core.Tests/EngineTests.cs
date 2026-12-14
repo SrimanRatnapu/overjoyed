@@ -92,7 +92,7 @@ public class EngineTests
         engine.Handle(new Signal("dial.north", SignalKind.Press));
         _clock.Advance(TimeSpan.FromMilliseconds(20));
         engine.Handle(new Signal("dial.north", SignalKind.Press));
-        _clock.Advance(TimeSpan.FromMilliseconds(100));
+        for (int t = 0; t < 100; t += 10) _clock.Advance(TimeSpan.FromMilliseconds(10)); // time passes in small steps
 
         Assert.Equal(new[] { "press A", "release A", "press A", "release A" }, output.Calls);
     }
@@ -193,6 +193,146 @@ public class EngineTests
         engine.Stop();
 
         Assert.Contains("stop", keyboard.Calls);
+    }
+
+    [Fact]
+    public void A_quick_second_tap_lets_go_for_a_moment_so_a_game_polling_each_frame_sees_two_presses()
+    {
+        var (engine, output) = Setup(Behavior.Tap);
+
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        _clock.Advance(TimeSpan.FromMilliseconds(30));
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        Assert.Equal(new[] { "press A", "release A" }, output.Calls); // up now...
+
+        _clock.Advance(TimeSpan.FromMilliseconds(19));
+        Assert.Equal(2, output.Calls.Count);                          // ...and still up for the whole gap
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal(new[] { "press A", "release A", "press A" }, output.Calls);
+        _clock.Advance(TimeSpan.FromMilliseconds(50));
+        Assert.Equal(new[] { "press A", "release A", "press A", "release A" }, output.Calls);
+    }
+
+    [Fact]
+    public void Switching_layout_during_a_taps_gap_presses_nothing_more()
+    {
+        var (engine, output) = Setup(Behavior.Tap);
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        engine.Handle(new Signal("dial.north", SignalKind.Press)); // now waiting out the gap
+
+        engine.UseLayout(Layout.Empty);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(new[] { "press A", "release A" }, output.Calls);
+    }
+
+    [Fact]
+    public void A_slice_still_held_keeps_working_after_a_layout_switch()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "W" } } });
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "Up" } } });
+        engine.Handle(new Signal("dial.north", SignalKind.Release));
+
+        Assert.Equal(new[] { "press W", "release W", "press Up", "release Up" }, output.Calls);
+    }
+
+    [Fact]
+    public void Taps_and_toggles_arent_repeated_by_a_layout_switch()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+
+        engine.UseLayout(new Layout
+        {
+            Bindings =
+            {
+                new Binding { Trigger = "dial.north", Output = "fake", Control = "T", Behavior = Behavior.Tap },
+                new Binding { Trigger = "dial.north", Output = "fake", Control = "G", Behavior = Behavior.Toggle },
+            },
+        });
+
+        Assert.Empty(output.Calls);
+    }
+
+    [Fact]
+    public void A_stick_still_pushed_keeps_working_after_a_layout_switch()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.Handle(new Signal("pad.stick", SignalKind.Move, 0.5f, 0));
+
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "pad.stick", Output = "fake", Control = "LeftStick" } } });
+
+        Assert.Equal(new[] { "move LeftStick 0.5 0" }, output.Calls);
+    }
+
+    [Fact]
+    public void After_Stop_nothing_is_remembered_as_held()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.Start();
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        engine.Stop();
+        output.Calls.Clear();
+
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "W" } } });
+
+        Assert.Empty(output.Calls);
+    }
+
+    [Fact]
+    public void An_input_that_fails_to_start_is_reported_and_the_rest_still_work()
+    {
+        var output = new FakeOutput();
+        var good = new FakeInput();
+        var engine = new Engine(new IInputModule[] { new BrokenInput(), good }, new[] { output }, time: _clock);
+        var logs = new List<string>();
+        engine.Log += logs.Add;
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "fake.a", Output = "fake", Control = "W" } } });
+
+        engine.Start();
+        good.Raise(new Signal("fake.a", SignalKind.Press));
+        engine.Stop();
+
+        Assert.Contains(logs, l => l.Contains("Broken") && l.Contains("unavailable"));
+        Assert.Contains("press W", output.Calls);
+        Assert.Contains("release W", output.Calls);
+    }
+
+    [Fact]
+    public void A_processor_that_throws_drops_the_signal_and_says_so()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, new[] { new ThrowingProcessor() }, _clock);
+        var logs = new List<string>();
+        engine.Log += logs.Add;
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "W" } } });
+
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+
+        Assert.Empty(output.Calls);
+        Assert.Contains(logs, l => l.Contains("processor failed"));
+    }
+
+    private sealed class BrokenInput : IInputModule
+    {
+        public string Id => "broken";
+        public string DisplayName => "Broken";
+        public IReadOnlyList<string> Triggers => Array.Empty<string>();
+        public event Action<Signal>? SignalRaised { add { } remove { } }
+        public void Start() => throw new InvalidOperationException("no driver");
+        public void Stop() { }
+    }
+
+    private sealed class ThrowingProcessor : IProcessor
+    {
+        public Signal? Process(Signal signal) => throw new InvalidOperationException("bug");
     }
 
     private sealed class FailingOutput(string id) : IOutputModule
