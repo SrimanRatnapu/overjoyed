@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -192,8 +194,40 @@ public sealed class DialView : FrameworkElement
     public void Show(int? pressed, int? waiting, double progress, bool moveMode)
     {
         if (pressed == _pressed && waiting == _waiting && progress == _progress && moveMode == _moveMode) return;
+        var oldStatus = Describe();
         (_pressed, _waiting, _progress, _moveMode) = (pressed, waiting, progress, moveMode);
         InvalidateVisual();
+
+        // Tell Narrator (and other screen readers) when what the dial is doing changes; not on every progress step.
+        var newStatus = Describe();
+        if (newStatus != oldStatus && UIElementAutomationPeer.FromElement(this) is { } peer)
+            peer.RaisePropertyChangedEvent(AutomationElementIdentifiers.ItemStatusProperty, oldStatus, newStatus);
+    }
+
+    /// <summary>What the dial is doing, in words: read by Narrator as the dial's status (A7).</summary>
+    public string Describe() =>
+        _moveMode ? "Move mode: drag to move"
+        : _pressed is int p ? $"{SliceName(p)} pressed"
+        : _waiting is int w ? $"Waiting on {SliceName(w)}"
+        : "Nothing pressed";
+
+    private string SliceName(int slice) =>
+        SliceCount == 4 ? new[] { "North", "East", "South", "West" }[slice] : $"Slice {slice + 1}";
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new DialAutomationPeer(this);
+
+    /// <summary>
+    /// Without this a custom-drawn element is invisible to screen readers. The dial is never focused (it must not
+    /// take focus from the game), but Narrator can still find it, read its name and its status.
+    /// </summary>
+    private sealed class DialAutomationPeer(DialView owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override string GetClassNameCore() => "Dial";
+        protected override string GetNameCore() => "Overjoyed dial";
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Custom;
+        protected override string GetItemStatusCore() => owner.Describe();
+        protected override bool IsContentElementCore() => true;
+        protected override bool IsControlElementCore() => true;
     }
 
     protected override void OnRender(DrawingContext dc)

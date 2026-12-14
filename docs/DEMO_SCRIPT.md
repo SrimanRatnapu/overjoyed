@@ -28,3 +28,17 @@ Record with the Xbox Game Bar (Win+G → Capture) or OBS, at 1080p.
 
 - Trim, and check the sound.
 - Upload it unlisted (YouTube or Google Drive) and send the link together with the repo link.
+
+## Message to send (draft)
+
+> Hi Anthony,
+>
+> Here's the winter-break demo of the new Overjoyed framework: [video link]. The code is here: [repo link].
+>
+> In the video: the app used with the keyboard alone, the on-screen dial playing Shotgun King through a virtual
+> Xbox controller, a gamepad working alongside it in the same layout, layouts switching by themselves when a game
+> comes to the front, and a new layout made without any code.
+>
+> Next up: accessible aim, blink input, Quadstick profiles, and Switch output. Happy to walk you through it.
+>
+> [your name]

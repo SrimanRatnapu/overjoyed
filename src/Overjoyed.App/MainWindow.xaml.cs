@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         LoadSettings();
+        WatchHighContrast();
         LoadLayouts();
         Closed += (_, _) => StopEngine();
     }

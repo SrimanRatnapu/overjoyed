@@ -4,11 +4,13 @@ A plan for tasks A1–A8 in [WORK_SPLIT.md](WORK_SPLIT.md), written Dec 12.
 
 ## Where things stand
 
+- **Dec 14: Claude's part of A1–A4, A6 and A7 is written, tested and on `main`.** A8's README and video script
+  are done too. A5 is waiting for you (the game's mapping) and for B's processors.
 - **The whole solution compiles**, including the WPF app and the Windows modules: `dotnet build Overjoyed.slnx`
-  on Linux gives 0 errors and 0 warnings. `dotnet test Overjoyed.slnx` passes; the 2 tests that load ViGEm are
+  on Linux gives 0 errors and 0 warnings. `dotnet test Overjoyed.slnx` passes; the few tests that need Windows are
   skipped off Windows.
-- **Nothing has run on Windows yet.** Problems that only show up when the app runs are still possible: XAML errors
-  at startup, the overlay's transparency, SendInput, ViGEm.
+- **Nothing has run on Windows yet.** Every "You" checklist below is still to do. Problems that only show up when
+  the app runs are possible: XAML errors at startup, the overlay, SendInput, ViGEm. Start with A1.
 
 ## How we split the work
 
@@ -160,6 +162,10 @@ Nothing here changes the interfaces in `Modules.cs`.
 
 ## A5. Play Shotgun King · Dec 26–30
 
+**Status (Dec 14):** waiting. Nothing more to build until you've sent the game's mapping and process name (see the
+last section of [OUTPUT_CHECKLIST.md](OUTPUT_CHECKLIST.md)), and B's processors are on `main`. Auto-switch already
+ignores ".exe" and spaces in the games list, and the editor (A6) can make the layout without JSON.
+
 **You**
 - Find the process name: Task Manager → Details, without `.exe`.
 - Write down the game's controller mapping from its settings screen.
@@ -231,19 +237,26 @@ Nothing here changes the interfaces in `Modules.cs`.
 
 ## A7. Accessibility pass · Jan 1–4
 
-**Already found by reading the code** (Claude fixes these first):
-- **ComboBox and Slider aren't themed.** They use Windows' own colours, so they don't match Dark or High contrast,
-  and the dropdown lists aren't themed either.
-- **The dial has no automation peer.** Narrator can't name it or say which slice is active. Add one with a name
-  and the current slice.
-- **Windows high contrast is only checked once, at startup.** Turning it on while the app runs doesn't switch the
-  theme.
-- **Text size:** at the 36 pt maximum, the new A3/A4/A6 controls have to fit at the 360 px minimum width. Check
-  this in every task, not only at the end.
+**Claude** (done Dec 14: the issues found by reading the code)
+- **Drop-down lists and sliders follow the theme.** Windows' own ones stayed light in Dark and High contrast. New
+  templates use the theme colours, the thick focus ring and 44 px rows, and keep the normal keyboard behaviour.
+  The filled part of a slider shows its value.
+- **Narrator can find the dial.** It's called "Overjoyed dial", and its status says what it's doing ("North pressed",
+  "Waiting on East", "Move mode"). The dial still never takes focus.
+- **Windows high contrast is followed while the app runs,** not only at startup. Turning it off brings back the
+  theme you picked. This isn't saved as your choice.
+- Lists, check boxes, toggle buttons and text boxes were themed in A2–A6.
 
 **You**
-- Run Accessibility Insights FastPass, a keyboard-only walkthrough, Narrator, all three themes, and the biggest
-  text size. Send the findings and Claude fixes them.
+- Run Accessibility Insights FastPass on the main window, Test outputs and Edit layouts. Then a keyboard-only
+  walkthrough, Narrator, all three themes, and the biggest text size (36 pt) in each window. Send the findings and
+  Claude fixes them.
+- Specifically check the new templates, which can only be checked on Windows:
+  - Drop-down lists: they open with Alt+Down or F4, the arrows move, the open list is themed, and Narrator reads the
+    chosen item.
+  - Sliders: the arrow keys move them, they can be dragged, and the value is visible in every theme.
+- Narrator: with the dial showing, use scan mode (Caps Lock + Space) to find "Overjoyed dial" and hear its status.
+- Turn Windows' high contrast on and off (Left Alt + Left Shift + Print Screen) while the app is open.
 
 **Optional:** if B hasn't done B6, Claude can add the Axe.Windows test so `dotnet test` on Windows catches regressions.
 
@@ -252,10 +265,9 @@ Nothing here changes the interfaces in `Modules.cs`.
 ## A8. Demo · Jan 5–6
 
 **Claude**
-- Check that B's work is on `main` and its tests pass.
-- Update the README: how to add a module, layouts in `%AppData%`, the settings.
-- Write a short script for the 3-minute video that follows the five demo goals.
-- Draft the message to Anthony.
+- Check that B's work is on `main` and its tests pass. *(Jan 5)*
+- Done Dec 14: the README covers adding a module, where layouts and settings are saved, and the new windows.
+  [DEMO_SCRIPT.md](DEMO_SCRIPT.md) has the 3-minute script and a draft of the message to Anthony.
 
 **You**
 - Record the video and send it.

@@ -54,6 +54,7 @@ public partial class MainWindow
         AutoSwitch.Unchecked += (_, _) => Remember(s => s.AutoSwitch = false);
         ThemePicker.SelectionChanged += (_, _) =>
         {
+            if (_followingWindowsTheme) return; // following Windows' high contrast isn't the user's choice
             if (ThemePicker.SelectedItem is ComboBoxItem { Tag: string chosen }) Remember(s => s.Theme = chosen);
         };
         TextSize.ValueChanged += (_, e) => Remember(s => s.TextSize = e.NewValue);
