@@ -40,11 +40,34 @@ internal static class NativeInput
     public static void MoveBy(int dx, int dy) =>
         Send(new INPUT { type = InputMouse, u = new InputUnion { mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = MouseMove, dwExtraInfo = InjectedInput.Tag } } });
 
-    private static void Send(INPUT input) =>
-        SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+    // SendInput returns how many events it put in. 0 means Windows refused (e.g. the secure desktop or a lock screen
+    // is in front): say so instead of failing silently. (It can't tell us when a game running as administrator
+    // ignores us: see the README.)
+    private static void Send(INPUT input)
+    {
+        if (SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>()) == 0)
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError(), "Windows refused the key or click.");
+    }
 
-    // Arrow keys, Home/End, PageUp/PageDown, Insert/Delete need the "extended" flag.
-    private static bool IsExtended(ushort vk) => vk is >= 0x21 and <= 0x2E;
+    // Keys whose scan code needs the "extended" flag (they share a scan code with a numpad or left-hand key).
+    // Only these: a range would also catch keys such as Select, Print and Execute (0x29-0x2C).
+    private static readonly HashSet<ushort> ExtendedKeys = new()
+    {
+        0x21, 0x22, 0x23, 0x24,       // Page Up, Page Down, End, Home
+        0x25, 0x26, 0x27, 0x28,       // arrows
+        0x2D, 0x2E,                   // Insert, Delete
+        0x5B, 0x5C, 0x5D,             // left and right Windows keys, Menu
+        0x6F, 0x90,                   // numpad Divide, Num Lock
+        0xA3, 0xA5,                   // right Ctrl, right Alt
+    };
+
+    internal static bool IsExtended(ushort vk) => ExtendedKeys.Contains(vk);
+
+    /// <summary>True if the user swapped the primary and secondary mouse buttons (e.g. left-handed set-up).</summary>
+    public static bool ButtonsSwapped() => GetSystemMetrics(23 /* SM_SWAPBUTTON */) != 0;
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, INPUT[] inputs, int size);

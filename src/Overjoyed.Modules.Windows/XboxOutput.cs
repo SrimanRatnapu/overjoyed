@@ -28,6 +28,10 @@ public sealed class XboxOutput : IOutputModule, IHasMoveControls
     private ViGEmClient? _client;
     private IXbox360Controller? _pad;
 
+    // What each stick is being asked to do: a Move position plus any "Stick.Direction" presses. Both are combined,
+    // so a dial direction and a gamepad stick on the same stick don't overwrite each other.
+    private readonly StickState _left = new(), _right = new();
+
     public string Id => "xbox";
     public string DisplayName => "Virtual Xbox controller";
 
@@ -41,6 +45,7 @@ public sealed class XboxOutput : IOutputModule, IHasMoveControls
         try
         {
             _pad = _client.CreateXbox360Controller();
+            _pad.AutoSubmitReport = false; // send each change as one report: a stick's X and Y together
             _pad.Connect();
         }
         catch
@@ -52,10 +57,20 @@ public sealed class XboxOutput : IOutputModule, IHasMoveControls
 
     public void Stop()
     {
-        _pad?.Disconnect();
-        _client?.Dispose();
-        _pad = null;
-        _client = null;
+        // Even if disconnecting fails (e.g. the driver went away), free the pad and the client and forget them.
+        try
+        {
+            _pad?.Disconnect();
+        }
+        finally
+        {
+            (_pad as IDisposable)?.Dispose();
+            _client?.Dispose();
+            _pad = null;
+            _client = null;
+            _left.Reset();
+            _right.Reset();
+        }
     }
 
     public void Press(string control) => SetPressed(control, true);
@@ -64,17 +79,22 @@ public sealed class XboxOutput : IOutputModule, IHasMoveControls
 
     public void Move(string control, float x, float y)
     {
-        if (_pad is null) return;
-        if (control.Equals("LeftStick", StringComparison.OrdinalIgnoreCase))
-        {
-            _pad.SetAxisValue(Xbox360Axis.LeftThumbX, ToAxis(x));
-            _pad.SetAxisValue(Xbox360Axis.LeftThumbY, ToAxis(-y)); // Xbox: +Y is up
-        }
-        else if (control.Equals("RightStick", StringComparison.OrdinalIgnoreCase))
-        {
-            _pad.SetAxisValue(Xbox360Axis.RightThumbX, ToAxis(x));
-            _pad.SetAxisValue(Xbox360Axis.RightThumbY, ToAxis(-y));
-        }
+        if (_pad is null || Stick(control) is not { } stick) return;
+        stick.State.Move(x, y);
+        WriteStick(stick);
+    }
+
+    private (StickState State, Xbox360Axis X, Xbox360Axis Y)? Stick(string name) =>
+        name.Equals("LeftStick", StringComparison.OrdinalIgnoreCase) ? (_left, Xbox360Axis.LeftThumbX, Xbox360Axis.LeftThumbY)
+        : name.Equals("RightStick", StringComparison.OrdinalIgnoreCase) ? (_right, Xbox360Axis.RightThumbX, Xbox360Axis.RightThumbY)
+        : null;
+
+    private void WriteStick((StickState State, Xbox360Axis X, Xbox360Axis Y) stick)
+    {
+        var (x, y) = stick.State.Position;
+        _pad!.SetAxisValue(stick.X, ToAxis(x));
+        _pad.SetAxisValue(stick.Y, ToAxis(-y)); // Xbox: +Y is up
+        _pad.SubmitReport();
     }
 
     private void SetPressed(string control, bool pressed)
@@ -84,39 +104,21 @@ public sealed class XboxOutput : IOutputModule, IHasMoveControls
         if (ButtonMap.TryGetValue(control, out var button))
         {
             _pad.SetButtonState(button, pressed);
+            _pad.SubmitReport();
             return;
         }
 
         switch (control.ToUpperInvariant())
         {
-            case "LT": _pad.SetSliderValue(Xbox360Slider.LeftTrigger, pressed ? byte.MaxValue : (byte)0); return;
-            case "RT": _pad.SetSliderValue(Xbox360Slider.RightTrigger, pressed ? byte.MaxValue : (byte)0); return;
+            case "LT": _pad.SetSliderValue(Xbox360Slider.LeftTrigger, pressed ? byte.MaxValue : (byte)0); _pad.SubmitReport(); return;
+            case "RT": _pad.SetSliderValue(Xbox360Slider.RightTrigger, pressed ? byte.MaxValue : (byte)0); _pad.SubmitReport(); return;
         }
 
-        // "LeftStick.Up" style: push the stick fully in one direction while pressed.
+        // "LeftStick.Up" style: push the stick fully in one direction while pressed (added to any Move).
         var parts = control.Split('.');
-        if (parts.Length != 2) return;
-        Xbox360Axis xAxis, yAxis;
-        if (parts[0].Equals("LeftStick", StringComparison.OrdinalIgnoreCase))
-        {
-            xAxis = Xbox360Axis.LeftThumbX;
-            yAxis = Xbox360Axis.LeftThumbY;
-        }
-        else if (parts[0].Equals("RightStick", StringComparison.OrdinalIgnoreCase))
-        {
-            xAxis = Xbox360Axis.RightThumbX;
-            yAxis = Xbox360Axis.RightThumbY;
-        }
-        else return;
-
-        short full = pressed ? short.MaxValue : (short)0;
-        switch (parts[1].ToLowerInvariant())
-        {
-            case "up": _pad.SetAxisValue(yAxis, full); break;
-            case "down": _pad.SetAxisValue(yAxis, (short)-full); break;
-            case "right": _pad.SetAxisValue(xAxis, full); break;
-            case "left": _pad.SetAxisValue(xAxis, (short)-full); break;
-        }
+        if (parts.Length != 2 || Stick(parts[0]) is not { } stick) return;
+        if (!stick.State.SetDirection(parts[1], pressed)) return;
+        WriteStick(stick);
     }
 
     private static short ToAxis(float value) => (short)Math.Clamp(value * short.MaxValue, short.MinValue, short.MaxValue);
@@ -143,4 +145,43 @@ public static class XboxControls
         .Concat(new[] { "Left", "Right" }.SelectMany(s => new[] { "Up", "Down", "Left", "Right" }.Select(d => $"{s}Stick.{d}")))
         .ToList()
         .AsReadOnly();
+}
+
+/// <summary>
+/// One stick's wanted position: the last Move plus the "Stick.Direction" presses held now, added and clamped to
+/// -1..1 (+Y is down). Plain maths, no ViGEm, so it's tested on any OS.
+/// </summary>
+public sealed class StickState
+{
+    private float _moveX, _moveY;
+    private bool _up, _down, _left, _right;
+
+    public void Move(float x, float y)
+    {
+        _moveX = float.IsFinite(x) ? x : 0;
+        _moveY = float.IsFinite(y) ? y : 0;
+    }
+
+    /// <summary>Hold or let go of one direction ("Up", "Down", "Left", "Right", any case). False if it isn't one.</summary>
+    public bool SetDirection(string direction, bool held)
+    {
+        switch (direction.ToLowerInvariant())
+        {
+            case "up": _up = held; return true;
+            case "down": _down = held; return true;
+            case "left": _left = held; return true;
+            case "right": _right = held; return true;
+            default: return false;
+        }
+    }
+
+    public (float X, float Y) Position => (
+        Math.Clamp(_moveX + (_right ? 1 : 0) - (_left ? 1 : 0), -1f, 1f),
+        Math.Clamp(_moveY + (_down ? 1 : 0) - (_up ? 1 : 0), -1f, 1f));
+
+    public void Reset()
+    {
+        _moveX = _moveY = 0;
+        _up = _down = _left = _right = false;
+    }
 }

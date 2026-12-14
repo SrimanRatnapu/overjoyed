@@ -27,7 +27,9 @@ public sealed class KeyboardOutput : IOutputModule
 
 /// <summary>
 /// Output: mouse. Buttons "Left", "Right", "Middle".
-/// "Cursor" + Move nudges the cursor by (x, y) pixels: give the binding a Scale for speed.
+/// "Cursor" + Move nudges the cursor by about (x, y) pixels (Windows' pointer speed setting still applies): give the
+/// binding a Scale for speed. Fractions add up over several moves, so a slow stick still moves the cursor.
+/// "Left" and "Right" mean the primary and secondary button, so they follow Windows' "swap buttons" setting.
 /// TODO: continuous aiming (hold a direction = keep moving) belongs in a processor or a timer here.
 /// </summary>
 public sealed class MouseOutput : IOutputModule, IHasMoveControls
@@ -38,12 +40,14 @@ public sealed class MouseOutput : IOutputModule, IHasMoveControls
 
     public IReadOnlyList<string> MoveControls { get; } = Array.AsReadOnly(new[] { "Cursor" });
 
-    public void Start() { }
-    public void Stop() { }
+    private readonly CursorSteps _steps = new();
+
+    public void Start() => _steps.Reset();
+    public void Stop() => _steps.Reset();
 
     public void Press(string control)
     {
-        switch (control.ToLowerInvariant())
+        switch (MouseButtons.Physical(control, NativeInput.ButtonsSwapped()))
         {
             case "left": NativeInput.MouseButton(NativeInput.MouseLeftDown); break;
             case "right": NativeInput.MouseButton(NativeInput.MouseRightDown); break;
@@ -53,7 +57,7 @@ public sealed class MouseOutput : IOutputModule, IHasMoveControls
 
     public void Release(string control)
     {
-        switch (control.ToLowerInvariant())
+        switch (MouseButtons.Physical(control, NativeInput.ButtonsSwapped()))
         {
             case "left": NativeInput.MouseButton(NativeInput.MouseLeftUp); break;
             case "right": NativeInput.MouseButton(NativeInput.MouseRightUp); break;
@@ -63,7 +67,45 @@ public sealed class MouseOutput : IOutputModule, IHasMoveControls
 
     public void Move(string control, float x, float y)
     {
-        if (control.Equals("Cursor", StringComparison.OrdinalIgnoreCase))
-            NativeInput.MoveBy((int)MathF.Round(x), (int)MathF.Round(y));
+        if (!control.Equals("Cursor", StringComparison.OrdinalIgnoreCase)) return;
+        var (dx, dy) = _steps.Take(x, y);
+        if (dx != 0 || dy != 0) NativeInput.MoveBy(dx, dy);
     }
+}
+
+/// <summary>
+/// SendInput's "left" and "right" are the physical buttons. With Windows' "swap primary and secondary buttons" on
+/// (common for left-handed users), the primary button is the right one, so "Left" (primary) must send right.
+/// </summary>
+public static class MouseButtons
+{
+    /// <summary>"left", "right" or "middle": the physical button for a control name, or null if it isn't a button.</summary>
+    public static string? Physical(string control, bool swapped) => control.ToLowerInvariant() switch
+    {
+        "left" => swapped ? "right" : "left",
+        "right" => swapped ? "left" : "right",
+        "middle" => "middle",
+        _ => null,
+    };
+}
+
+/// <summary>
+/// Turns cursor moves with fractions into whole pixels without losing the fractions: 0.4 three times moves 1 pixel
+/// (and keeps 0.2), instead of 0 each time. Plain maths, tested on any OS.
+/// </summary>
+public sealed class CursorSteps
+{
+    private double _x, _y;
+
+    public (int Dx, int Dy) Take(float x, float y)
+    {
+        if (float.IsFinite(x)) _x += x;
+        if (float.IsFinite(y)) _y += y;
+        int dx = (int)Math.Truncate(_x), dy = (int)Math.Truncate(_y);
+        _x -= dx;
+        _y -= dy;
+        return (dx, dy);
+    }
+
+    public void Reset() => _x = _y = 0;
 }
