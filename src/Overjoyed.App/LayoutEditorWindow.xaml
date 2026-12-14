@@ -32,7 +32,7 @@
       <Label Target="{Binding ElementName=NameBox}">
         <AccessText Text="Na_me" />
       </Label>
-      <TextBox x:Name="NameBox" />
+      <TextBox x:Name="NameBox" MaxLength="100" />
 
       <Label Target="{Binding ElementName=GamesBox}">
         <AccessText TextWrapping="Wrap" Text="_Games: program names that switch to this layout, separated by commas" />
@@ -110,7 +110,6 @@
       </WrapPanel>
 
       <TextBlock x:Name="Status" Margin="0,16,0,0" TextWrapping="Wrap" Text=""
-                 AutomationProperties.Name="Status"
                  AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
   </ScrollViewer>

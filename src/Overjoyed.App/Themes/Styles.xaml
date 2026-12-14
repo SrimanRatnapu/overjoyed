@@ -119,6 +119,10 @@
             </ToggleButton>
             <!-- The chosen item. The right margin leaves room for the arrow. -->
             <Grid Margin="0,0,32,0" IsHitTestVisible="False">
+              <Grid.Resources>
+                <!-- Long items wrap at big text sizes instead of being cut off. -->
+                <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+              </Grid.Resources>
               <ContentPresenter IsHitTestVisible="False" Margin="{TemplateBinding Padding}"
                                 Content="{TemplateBinding SelectionBoxItem}"
                                 ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
@@ -159,7 +163,11 @@
         <ControlTemplate TargetType="ComboBoxItem">
           <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="2"
                   Padding="{TemplateBinding Padding}">
-            <ContentPresenter VerticalAlignment="Center" />
+            <ContentPresenter VerticalAlignment="Center">
+              <ContentPresenter.Resources>
+                <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+              </ContentPresenter.Resources>
+            </ContentPresenter>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsSelected" Value="True">
@@ -271,7 +279,10 @@
         <ControlTemplate TargetType="RepeatButton">
           <!-- Transparent around the thin line, so the whole height is clickable. -->
           <Grid Background="Transparent">
-            <Border Height="6" CornerRadius="3" VerticalAlignment="Center" Background="{TemplateBinding Background}" />
+            <!-- Tag is the line's thickness: the filled part is thick, the rest thin, so the value shows by shape and not
+                 only by colour. -->
+            <Border Height="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" CornerRadius="3"
+                    VerticalAlignment="Center" Background="{TemplateBinding Background}" />
           </Grid>
         </ControlTemplate>
       </Setter.Value>
@@ -286,11 +297,11 @@
         <ControlTemplate TargetType="Slider">
           <Track x:Name="PART_Track" VerticalAlignment="Stretch">
             <Track.DecreaseRepeatButton>
-              <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderTrackPart}"
+              <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderTrackPart}" Tag="8"
                             Background="{DynamicResource AccentBrush}" />
             </Track.DecreaseRepeatButton>
             <Track.IncreaseRepeatButton>
-              <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource SliderTrackPart}"
+              <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource SliderTrackPart}" Tag="2"
                             Background="{DynamicResource ControlBorderBrush}" />
             </Track.IncreaseRepeatButton>
             <Track.Thumb>
@@ -335,6 +346,30 @@
     <Setter Property="MinHeight" Value="44" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="FocusVisualStyle" Value="{StaticResource StrongFocus}" />
+    <!-- Windows' own template switches to fixed blue borders on hover and focus: use the theme's instead. -->
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Border x:Name="Box" CornerRadius="6" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="{TemplateBinding Padding}"
+                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.5" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <Style TargetType="Label">

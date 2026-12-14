@@ -19,9 +19,9 @@ public partial class MainWindow
         LayoutPicker.SelectedItem = result.Find(selectName)?.Layout ?? layouts.FirstOrDefault();
 
         if (result.DescribeProblems() is { } problems)
-            SetStatus(problems);
+            AddStatus(problems);
         else if (layouts.Count == 0)
-            SetStatus($"No layouts yet. Press Edit layouts to make one. They're saved in {_store.UserFolder}.");
+            AddStatus($"No layouts yet. Press Edit layouts to make one. They're saved in {_store.UserFolder}.");
         else
             return false;
         return true;

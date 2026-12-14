@@ -106,7 +106,11 @@ public sealed class LayoutStoreTests : IDisposable
 
         Assert.Empty(result.Entries);
         Assert.Equal("keyboard-test.json", Assert.Single(result.Problems).FileName);
-        Assert.NotNull(_store.SaveProblem("Keyboard test", original: null));
+
+        // A new layout with that name goes to another file: the broken one stays, ready to be fixed by hand.
+        var saved = _store.Save(new Layout { Name = "Keyboard test" }, original: null);
+        Assert.Equal("keyboard-test-2.json", saved.FileName);
+        Assert.Equal("{ not json", File.ReadAllText(Path.Combine(_user, "keyboard-test.json")));
     }
 
     [Fact]
@@ -188,21 +192,79 @@ public sealed class LayoutStoreTests : IDisposable
         var other = _store.Save(new Layout { Name = "My Game" }, original: null);
         var mine = _store.Save(new Layout { Name = "Mine" }, original: null);
 
-        // "my-game" isn't the same name as "My Game", but it would land in the same file.
-        Assert.NotNull(_store.SaveProblem("my-game", mine));
-        Assert.Throws<InvalidOperationException>(() => _store.Save(new Layout { Name = "my-game" }, mine));
-        Assert.NotNull(_store.SaveProblem("my game", original: null));
+        // "my-game" isn't the same name as "My Game", but it would like the same file: it gets another one.
+        var renamed = _store.Save(new Layout { Name = "my-game" }, mine);
 
+        Assert.Equal("my-game-2.json", renamed.FileName);
         Assert.Equal("My Game", LayoutStore.Load(Path.Combine(_user, other.FileName)).Name);
-        Assert.Equal(new[] { "mine.json", "my-game.json" }, UserFiles());
+        Assert.Equal(new[] { "my-game-2.json", "my-game.json" }, UserFiles());
     }
 
     [Fact]
-    public void A_new_layout_cant_take_a_samples_file_name()
+    public void A_new_layout_doesnt_take_a_samples_file_name()
     {
         WriteSample("racing.json", "Racing (sample)");
 
-        Assert.NotNull(_store.SaveProblem("Racing", original: null));
+        var saved = _store.Save(new Layout { Name = "Racing" }, original: null);
+
+        Assert.Equal("racing-2.json", saved.FileName);
+        Assert.Equal(new[] { "Racing", "Racing (sample)" }, _store.LoadAll().Layouts.Select(l => l.Name));
+    }
+
+    [Fact]
+    public void Changing_only_the_letter_case_of_a_samples_name_keeps_one_layout()
+    {
+        WriteSample("keyboard-test.json", "Keyboard test (Notepad)");
+        var sample = Assert.Single(_store.LoadAll().Entries);
+
+        var saved = _store.Save(new Layout { Name = "Keyboard Test (Notepad)" }, sample);
+
+        Assert.Equal("keyboard-test.json", saved.FileName); // its own copy of the sample, not a second layout
+        Assert.Equal("Keyboard Test (Notepad)", Assert.Single(_store.LoadAll().Layouts).Name);
+    }
+
+    [Fact]
+    public void An_old_file_that_cant_be_removed_after_a_rename_is_a_warning_and_the_layout_is_saved()
+    {
+        var first = _store.Save(new Layout { Name = "Old name" }, original: null);
+        // A folder where the old file should be: deleting it as a file fails, like a locked file on Windows.
+        var stuck = new StoredLayout(first.Layout, "stuck.json", isUserFile: true, hasSample: false);
+        Directory.CreateDirectory(Path.Combine(_user, "stuck.json"));
+
+        var renamed = _store.Save(new Layout { Name = "New name" }, stuck, out var warning);
+
+        Assert.Equal("new-name.json", renamed.FileName);
+        Assert.True(File.Exists(Path.Combine(_user, "new-name.json")));
+        Assert.Contains("stuck.json", warning);
+    }
+
+    [Theory]
+    [InlineData("CON", "layout-con.json")]
+    [InlineData("nul", "layout-nul.json")]
+    [InlineData("Com1", "layout-com1.json")]
+    [InlineData("A:B", "a-b.json")]
+    [InlineData("What?", "what.json")]
+    [InlineData("Dots...", "dots.json")]
+    [InlineData("   ", "layout.json")]
+    public void File_names_are_safe_on_windows(string name, string expected) =>
+        Assert.Equal(expected, LayoutStore.FileNameFor(name));
+
+    [Fact]
+    public void A_very_long_name_gets_a_short_file_name_and_still_saves()
+    {
+        var name = new string('x', 300);
+
+        var saved = _store.Save(new Layout { Name = name }, original: null);
+
+        Assert.Equal(new string('x', 60) + ".json", saved.FileName);
+        Assert.Equal(name, _store.LoadAll().Layouts.Single().Name);
+    }
+
+    [Fact]
+    public void Saving_leaves_no_temporary_files()
+    {
+        _store.Save(new Layout { Name = "One" }, original: null);
+        Assert.Equal(new[] { "one.json" }, Directory.GetFiles(_user).Select(p => Path.GetFileName(p)));
     }
 
     [Fact]
@@ -210,7 +272,6 @@ public sealed class LayoutStoreTests : IDisposable
     {
         var saved = _store.Save(new Layout { Name = "Mine" }, original: null);
 
-        Assert.Null(_store.SaveProblem("Mine", saved));
         _store.Save(new Layout { Name = "Mine", Games = { "x" } }, saved);
 
         Assert.Equal(new[] { "x" }, Assert.Single(_store.LoadAll().Layouts).Games);

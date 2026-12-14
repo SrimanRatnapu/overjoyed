@@ -41,6 +41,7 @@ public partial class LayoutEditorWindow : Window
         Owner = owner;
         SetBinding(FontSizeProperty, new System.Windows.Data.Binding(nameof(Slider.Value)) { Source = textSize });
 
+        MaxHeight = SystemParameters.WorkArea.Height; // 760 is taller than a 1080p screen at 150 %
         _store = store;
         _options = new LayoutEditorOptions(inputs, _outputs);
         NameToSelect = layoutName;
@@ -202,9 +203,15 @@ public partial class LayoutEditorWindow : Window
     private bool Save()
     {
         SyncDraft();
+        if (!_draft.IsDirty)
+        {
+            // Saving an untouched sample would make a copy that hides later changes to the sample.
+            SetStatus("Nothing to save: no changes.");
+            return true;
+        }
+
         var problems = _draft.Check(_entries.Where(x => x != _original).Select(x => x.Layout.Name)).ToList();
         var layout = _draft.ToLayout();
-        if (problems.Count == 0 && _store.SaveProblem(layout.Name, _original) is { } fileProblem) problems.Add(fileProblem);
         if (problems.Count > 0)
         {
             SetStatus("Not saved. " + string.Join(" ", problems));
@@ -213,11 +220,12 @@ public partial class LayoutEditorWindow : Window
 
         var before = _original;
         StoredLayout saved;
+        string? warning;
         try
         {
-            saved = _store.Save(layout, before);
+            saved = _store.Save(layout, before, out warning);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             SetStatus($"Not saved: {ex.Message}");
             return false;
@@ -236,7 +244,7 @@ public partial class LayoutEditorWindow : Window
         _entries = _store.LoadAll().Entries;
         _original = _entries.FirstOrDefault(x => FileNames.Equals(x.FileName, saved.FileName)) ?? saved;
         RefreshPicker();
-        SetStatus(SavedMessage(before, saved, layout.Name));
+        SetStatus(warning is null ? SavedMessage(before, saved, layout.Name) : $"{SavedMessage(before, saved, layout.Name)} {warning}");
         return true;
     }
 
@@ -261,6 +269,7 @@ public partial class LayoutEditorWindow : Window
         SyncDraft();
         if (!_draft.IsDirty) return true;
 
+        _tester.Stop(); // a key Try it sends later mustn't answer this question
         var question = _draft.IsNew ? $"Save the new layout {DraftName()}?" : $"Save the changes to {DraftName()}?";
         var answer = MessageBox.Show(this, question, Title, MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
         return answer switch
@@ -294,8 +303,13 @@ public partial class LayoutEditorWindow : Window
 
     private string DraftName() => string.IsNullOrWhiteSpace(NameBox.Text) ? "(no name)" : NameBox.Text.Trim();
 
-    private MessageBoxResult Ask(string question, MessageBoxImage icon) =>
-        MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, icon, MessageBoxResult.No);
+    private MessageBoxResult Ask(string question, MessageBoxImage icon)
+    {
+        // A message box is a separate window that OwnInputFilter doesn't cover: a key or click Try it sends later
+        // (e.g. a "Y" after a 3-second wait) would answer it. So stop any try first.
+        _tester.Stop();
+        return MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, icon, MessageBoxResult.No);
+    }
 
     private void FocusName()
     {

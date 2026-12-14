@@ -18,6 +18,41 @@ public class LayoutDraftTests
     private static string[] Controls(LayoutDraft draft) => draft.Bindings.Select(b => b.Control).ToArray();
 
     [Fact]
+    public void Changing_only_a_scale_counts_as_a_change()
+    {
+        var draft = new LayoutDraft(Sample());
+
+        draft.Update(0, B("dial.north", "W", scale: 2));
+
+        Assert.True(draft.IsDirty);
+    }
+
+    [Fact]
+    public void Removing_a_binding_counts_as_a_change()
+    {
+        var draft = new LayoutDraft(Sample());
+
+        draft.Remove(2);
+
+        Assert.True(draft.IsDirty);
+    }
+
+    [Fact]
+    public void Clone_is_a_deep_copy()
+    {
+        var original = Sample();
+        var copy = original.Clone();
+
+        copy.Games.Add("other");
+        copy.Bindings[0].Control = "Up";
+        copy.Bindings.Add(B("dial.west", "A"));
+
+        Assert.Equal(new[] { "notepad" }, original.Games);
+        Assert.Equal("W", original.Bindings[0].Control);
+        Assert.Equal(3, original.Bindings.Count);
+    }
+
+    [Fact]
     public void Editing_never_changes_the_original()
     {
         var original = Sample();

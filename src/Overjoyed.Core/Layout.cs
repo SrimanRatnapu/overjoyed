@@ -192,46 +192,54 @@ public sealed class LayoutStore
     }
 
     /// <summary>
-    /// Why saving a layout with this name would be unsafe, or null if it's fine: its file would overwrite another
-    /// layout's file, or hide a sample. original is the stored layout being changed, or null for a new one.
-    /// (Name checks such as "empty" or "already used" are LayoutDraft's job.)
-    /// </summary>
-    public string? SaveProblem(string name, StoredLayout? original)
-    {
-        var fileName = FileNameForSave(name, original);
-        if (original is not null && FileNames.Equals(fileName, original.FileName))
-            return null; // its own file
-
-        if (File.Exists(Path.Combine(UserFolder, fileName)))
-            return $"Another layout file is already called {fileName}. Choose another name.";
-        if (BundledFolder is not null && File.Exists(Path.Combine(BundledFolder, fileName)))
-            return $"A sample layout file is already called {fileName}. Choose another name.";
-        return null;
-    }
-
-    /// <summary>
     /// Save a layout in the user's folder and return where it went. original is the stored layout it was edited from,
-    /// or null for a new one. A layout keeps its file while its name stays the same (so a changed sample overrides the
-    /// sample); a renamed one moves to a file named after its new name, and its old user file is removed.
-    /// Throws InvalidOperationException if SaveProblem isn't null, and IOException etc. if the disk says no.
+    /// or null for a new one. A layout keeps its file while its name stays the same apart from letter case (so a
+    /// changed sample overrides the sample); a renamed or new one gets a file named after its name, with "-2", "-3"...
+    /// added if that file is taken, so it never overwrites another layout (even a broken one) or hides a sample. A
+    /// renamed layout's old user file is then removed. Throws IOException etc. if the disk says no.
     /// </summary>
-    public StoredLayout Save(Layout layout, StoredLayout? original)
-    {
-        if (SaveProblem(layout.Name, original) is { } problem)
-            throw new InvalidOperationException(problem);
+    public StoredLayout Save(Layout layout, StoredLayout? original) => Save(layout, original, out _);
 
-        var fileName = FileNameForSave(layout.Name, original);
+    /// <summary>Like Save, and warning says if the layout was saved but its old file couldn't be removed.</summary>
+    public StoredLayout Save(Layout layout, StoredLayout? original, out string? warning)
+    {
+        warning = null;
         Directory.CreateDirectory(UserFolder);
+        var fileName = FileNameForSave(layout.Name, original);
         var path = Path.Combine(UserFolder, fileName);
 
-        // Write a temporary file first and then swap it in, so a full disk or a crash can't leave half a layout.
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, ToJson(layout));
-        File.Move(temp, path, overwrite: true);
+        // Write a temporary file (its own name), flush it to disk, then swap it in: a full disk, a crash or a power
+        // cut can't leave half a layout.
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var writer = new StreamWriter(stream))
+            {
+                writer.Write(ToJson(layout));
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp); // only if something failed before the move
+        }
 
         // Renamed: remove the old file, but only once the new one is safely written. Samples are never removed.
+        // The layout is saved either way, so a file that can't be removed is a warning, not a failure.
         if (original is { IsUserFile: true } && !FileNames.Equals(original.FileName, fileName))
-            File.Delete(Path.Combine(UserFolder, original.FileName));
+        {
+            try
+            {
+                File.Delete(Path.Combine(UserFolder, original.FileName));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                warning = $"The old file {original.FileName} couldn't be removed ({ex.Message}), so it still shows up.";
+            }
+        }
 
         return new StoredLayout(layout, fileName, isUserFile: true,
             hasSample: BundledFolder is not null && File.Exists(Path.Combine(BundledFolder, fileName)));
@@ -281,20 +289,48 @@ public sealed class LayoutStore
     public static Layout? FindForGame(IEnumerable<Layout> layouts, string processName) =>
         layouts.FirstOrDefault(l => l.Games.Contains(processName, StringComparer.OrdinalIgnoreCase));
 
-    /// <summary>The file name a new layout with this name gets, e.g. "My Game" → "my-game.json".</summary>
+    // Characters Windows doesn't allow in file names. Spelled out, so the same name gives the same file on every OS.
+    private const string NotInFileNames = "<>:\"/\\|?*";
+    private const int MaxFileNameStem = 60;
+    private static readonly HashSet<string> WindowsDeviceNames = new(
+        new[] { "con", "prn", "aux", "nul" }
+            .Concat(Enumerable.Range(1, 9).SelectMany(n => new[] { $"com{n}", $"lpt{n}" })),
+        StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The file name a layout with this name would like, e.g. "My Game" → "my-game.json". Safe on Windows: no
+    /// forbidden characters, not too long, never a device name such as "CON".
+    /// </summary>
     public static string FileNameFor(string name)
     {
-        var invalid = Path.GetInvalidFileNameChars();
-        var safe = new string(name.Trim().ToLowerInvariant()
-            .Select(c => invalid.Contains(c) || char.IsWhiteSpace(c) ? '-' : c).ToArray());
-        return (safe.Length == 0 ? "layout" : safe) + ".json";
+        var stem = new string(name.Trim().ToLowerInvariant()
+            .Select(c => NotInFileNames.Contains(c) || char.IsWhiteSpace(c) || char.IsControl(c) ? '-' : c).ToArray());
+        if (stem.Length > MaxFileNameStem) stem = stem[..MaxFileNameStem];
+        stem = stem.TrimEnd('.', '-'); // Windows drops trailing dots
+        if (stem.Length == 0) stem = "layout";
+        if (WindowsDeviceNames.Contains(stem.Split('.')[0])) stem = "layout-" + stem; // "con" or "con.x" is a device
+        return stem + ".json";
     }
 
-    // Unchanged name: keep the file (a sample's file name needn't match its name). New or renamed: named after the name.
-    private static string FileNameForSave(string name, StoredLayout? original) =>
-        original is not null && string.Equals(original.Layout.Name, name, StringComparison.Ordinal)
-            ? original.FileName
-            : FileNameFor(name);
+    // Same name (letter case aside): keep the file, so a changed sample overrides it. New or renamed: the wanted file
+    // name, or the first free "-2", "-3"... A file is free if it's not in the user folder or the samples, or if it's
+    // this layout's own user file.
+    private string FileNameForSave(string name, StoredLayout? original)
+    {
+        if (original is not null && string.Equals(original.Layout.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase))
+            return original.FileName;
+
+        var wanted = FileNameFor(name);
+        var stem = Path.GetFileNameWithoutExtension(wanted);
+        for (var n = 1; ; n++)
+        {
+            var candidate = n == 1 ? wanted : $"{stem}-{n}.json";
+            if (original is { IsUserFile: true } && FileNames.Equals(candidate, original.FileName)) return candidate;
+            var taken = File.Exists(Path.Combine(UserFolder, candidate))
+                || (BundledFolder is not null && File.Exists(Path.Combine(BundledFolder, candidate)));
+            if (!taken) return candidate;
+        }
+    }
 
     private static List<string> ListFiles(string folder, List<LayoutProblem> problems)
     {

@@ -63,7 +63,6 @@
                 ToolTip="How long the pointer must stay on a slice before it presses." />
 
       <TextBlock x:Name="Status" Margin="0,24,0,0" TextWrapping="Wrap" Text="Stopped."
-                 AutomationProperties.Name="Status"
                  AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
   </ScrollViewer>

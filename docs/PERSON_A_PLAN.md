@@ -197,8 +197,12 @@ ignores ".exe" and spaces in the games list, and the editor (A6) can make the la
     the app still load.
   - A user file with the same file name overrides the sample, so changing a sample saves your own copy. Deleting
     that copy brings the sample back. Samples can't be deleted.
-  - Renaming a layout moves it to a file named after its new name and removes the old file. Saving never overwrites
-    another layout's file, and a new layout can't take a sample's file name.
+  - Renaming a layout moves it to a file named after its new name and removes the old file (if that fails, it's
+    saved anyway and the status line says so). If the file name is taken, by another layout, a broken file or a
+    sample, the layout gets "-2", "-3"..., so nothing is ever overwritten. File names are safe on Windows (no "CON",
+    no forbidden characters, at most 60 characters). Changing only the capitals of a sample's name keeps one layout.
+  - Review fixes: Try it is stopped before any Yes/No question (a key it sends can't answer it), saving with no
+    changes does nothing, and the editor fits on the screen.
   - A broken file no longer stops the others loading: the main window names it in the status line.
   - This is all `LayoutStore` in Core, tested with temporary folders.
 - **Editor model in Core, unit-tested.**

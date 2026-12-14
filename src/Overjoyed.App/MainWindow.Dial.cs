@@ -88,7 +88,7 @@ public partial class MainWindow
             CloseOverlay(); // also in move mode, or the app would keep running with no window
         };
 
-        if (problem is not null) SetStatus(problem);
+        if (problem is not null) AddStatus(problem);
     }
 
     // Change a setting and save it soon (a slider being dragged changes many times a second).

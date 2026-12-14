@@ -98,6 +98,14 @@ public partial class MainWindow : Window
         if (!alreadyQueued) Dispatcher.InvokeAsync(ShowPendingStatus, System.Windows.Threading.DispatcherPriority.Background);
     }
 
+    // Like SetStatus, but adds to a message that's still waiting instead of replacing it: e.g. a settings problem
+    // and a layout problem at startup must both be seen.
+    private void AddStatus(string message)
+    {
+        if (_pendingStatus is { } waiting) _pendingStatus = waiting + " " + message;
+        else SetStatus(message);
+    }
+
     private void ShowPendingStatus()
     {
         if (_pendingStatus is not { } message) return;

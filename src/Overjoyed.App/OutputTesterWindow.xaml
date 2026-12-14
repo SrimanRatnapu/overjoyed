@@ -36,7 +36,6 @@
       </WrapPanel>
 
       <TextBlock x:Name="Status" Margin="0,16,0,0" TextWrapping="Wrap" Text="Pick a control."
-                 AutomationProperties.Name="Status"
                  AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
   </ScrollViewer>
