@@ -149,7 +149,67 @@ public sealed class SettingsTests : IDisposable
     [InlineData("Dark", "Dark")]
     [InlineData("Purple", null)]
     public void Theme_names_are_checked(string saved, string? expected) =>
-        Assert.Equal(expected, SettingsStore.Parse($$"""{ "theme": "{{saved}}" }""").Theme);
+        Assert.Equal(expected, SettingsStore.Parse($$"""{ "theme": "{{saved}}" }""").KnownTheme);
+
+    [Fact]
+    public void A_theme_this_version_doesnt_know_is_kept_but_not_used()
+    {
+        var settings = SettingsStore.Parse("""{ "theme": "Purple" }""");
+
+        Assert.Equal("Purple", settings.Theme);
+        Assert.Null(settings.KnownTheme);
+        Assert.Equal("Purple", SettingsStore.Parse(SettingsStore.ToJson(settings)).Theme);
+    }
+
+    [Fact]
+    public void Settings_from_a_newer_version_survive_a_save()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "overjoyed-settings-" + Guid.NewGuid());
+        try
+        {
+            var store = new SettingsStore(Path.Combine(folder, "settings.json"));
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(store.Path, """{ "dialSize": 300, "laserColour": "red", "aim": { "assist": [1, 2] } }""");
+
+            var settings = store.Load();
+            settings.DialSize = 320;
+            store.Save(settings);
+
+            var saved = File.ReadAllText(store.Path);
+            Assert.Contains("\"laserColour\": \"red\"", saved);
+            Assert.Contains("\"assist\"", saved);
+            Assert.Equal(320, store.Load().DialSize);
+            Assert.Single(Directory.GetFiles(folder)); // no temporary files left behind
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_broken_file_is_copied_before_the_defaults_replace_it()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "overjoyed-settings-" + Guid.NewGuid());
+        try
+        {
+            var store = new SettingsStore(Path.Combine(folder, "settings.json"));
+            Directory.CreateDirectory(folder);
+            const string broken = """{ "dialSize": 300, oops }""";
+            File.WriteAllText(store.Path, broken);
+
+            store.Load(out var problem);
+            store.Save(new AppSettings());
+
+            Assert.NotNull(problem);
+            Assert.Contains(store.BackupPath, problem);
+            Assert.Equal(broken, File.ReadAllText(store.BackupPath));
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
 
     [Theory]
     [InlineData(0, 0)]

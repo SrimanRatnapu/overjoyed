@@ -56,6 +56,8 @@ public partial class OverlayWindow : Window
         _input.StateChanged += OnInputChanged;
         Closed += (_, _) =>
         {
+            // Let go of a pressed slice and any waiting dwell, whoever closed us (in move mode nothing is pressed).
+            if (!MoveMode) _input.PointerLeft();
             _closed = true;
             _input.StateChanged -= OnInputChanged;
             _dwellRedraw.Stop();

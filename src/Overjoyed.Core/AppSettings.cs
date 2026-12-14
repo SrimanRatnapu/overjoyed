@@ -32,8 +32,19 @@ public sealed class AppSettings
     /// <summary>How long the pointer must stay in a slice before it presses. 0 = off (press at once).</summary>
     public int DwellMilliseconds { get; set; }
 
-    /// <summary>One of Themes, or null = automatic (High contrast if Windows' high contrast is on, else Dark).</summary>
+    /// <summary>
+    /// The theme the user picked, or null = automatic (High contrast if Windows' high contrast is on, else Dark).
+    /// A name this version doesn't know (from a newer version) is kept, so saving doesn't lose it: use KnownTheme.
+    /// </summary>
     public string? Theme { get; set; }
+
+    /// <summary>Theme, spelled as in Themes, if this version knows it; else null (= automatic).</summary>
+    [JsonIgnore]
+    public string? KnownTheme => Themes.FirstOrDefault(t => string.Equals(t, Theme, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Settings this version doesn't know (written by a newer one). Kept and saved again as they were.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Unknown { get; set; }
 
     public double TextSize { get; set; } = DefaultTextSize;
 
@@ -43,7 +54,7 @@ public sealed class AppSettings
     [JsonIgnore]
     public TimeSpan DwellTime => TimeSpan.FromMilliseconds(DwellMilliseconds);
 
-    /// <summary>Clamp every value into its allowed range; replace nonsense (NaN, unknown theme) with the default.</summary>
+    /// <summary>Clamp every value into its allowed range; replace nonsense (NaN, half a position) with the default.</summary>
     public AppSettings Normalize()
     {
         DialSize = Clamp(DialSize, MinDialSize, MaxDialSize, DefaultDialSize);
@@ -53,7 +64,7 @@ public sealed class AppSettings
         if (DialLeft is not double left || DialTop is not double top || !double.IsFinite(left) || !double.IsFinite(top))
             DialLeft = DialTop = null; // half a position, or a broken one, means "default corner"
 
-        Theme = Themes.FirstOrDefault(t => string.Equals(t, Theme, StringComparison.OrdinalIgnoreCase));
+        Theme = KnownTheme ?? (string.IsNullOrWhiteSpace(Theme) ? null : Theme.Trim());
         return this;
     }
 
@@ -67,8 +78,8 @@ public sealed class AppSettings
 
 /// <summary>
 /// Loads and saves AppSettings as a JSON file. Never throws on load: a missing file gives the defaults, and so does
-/// a broken one (with a problem message to show). Unknown properties are ignored, so an older version of the app can
-/// read a newer file.
+/// a broken one (with a problem message to show, and a copy of the broken file kept). Unknown properties are kept
+/// and saved again, so an older version of the app can read and save a newer file without losing anything.
 /// </summary>
 public sealed class SettingsStore
 {
@@ -79,7 +90,8 @@ public sealed class SettingsStore
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
-        // Unknown properties are ignored (the default), unlike in layouts: settings must be forward compatible.
+        // Unknown properties are allowed (kept in AppSettings.Unknown), unlike in layouts: settings must be forward
+        // compatible.
         NumberHandling = JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.AllowNamedFloatingPointLiterals,
     };
 
@@ -90,6 +102,9 @@ public sealed class SettingsStore
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Overjoyed", "settings.json");
 
     public string Path { get; }
+
+    /// <summary>Where a settings file that couldn't be read is copied to before it's replaced.</summary>
+    public string BackupPath => Path + ".bad";
 
     /// <summary>Load the settings, or the defaults if there's no file or it can't be read.</summary>
     public AppSettings Load() => Load(out _);
@@ -109,6 +124,13 @@ public sealed class SettingsStore
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             problem = $"Could not read the settings ({ex.Message}), so the defaults are used.";
+            // The next save would replace the file with the defaults: keep a copy, e.g. to fix a typo by hand.
+            try
+            {
+                File.Copy(Path, BackupPath, overwrite: true);
+                problem += $" A copy of the old file is in {BackupPath}.";
+            }
+            catch (Exception copyError) when (copyError is IOException or UnauthorizedAccessException) { }
             return new AppSettings();
         }
     }
@@ -120,10 +142,24 @@ public sealed class SettingsStore
         var folder = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path));
         if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
 
-        // Write a temporary file and swap it in, so a crash halfway never leaves a broken settings file.
-        var temp = Path + ".tmp";
-        File.WriteAllText(temp, ToJson(settings));
-        File.Move(temp, Path, overwrite: true);
+        // Write a temporary file (its own name, in case two copies of the app save at once), flush it to disk, then
+        // swap it in: a crash or power cut halfway never leaves a broken settings file.
+        var temp = $"{Path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var writer = new StreamWriter(stream))
+            {
+                writer.Write(ToJson(settings));
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, Path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp); // only if something failed before the move
+        }
     }
 
     public static string ToJson(AppSettings settings) => JsonSerializer.Serialize(settings, JsonOptions);

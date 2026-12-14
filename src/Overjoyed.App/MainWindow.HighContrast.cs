@@ -26,7 +26,7 @@ public partial class MainWindow
         Dispatcher.InvokeAsync(() =>
         {
             var on = SystemParameters.HighContrast;
-            var theme = on ? "HighContrast" : _settings.Theme ?? "Dark";
+            var theme = on ? "HighContrast" : _settings.KnownTheme ?? "Dark";
             var item = ThemePicker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, theme));
             if (item is null || ReferenceEquals(ThemePicker.SelectedItem, item)) return;
 

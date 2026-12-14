@@ -268,4 +268,54 @@ public class DwellTests
         Assert.Equal(0, dial.CurrentSlice);
         dial.Stop();
     }
+
+    [Fact]
+    public void A_dwell_press_that_fails_is_reported()
+    {
+        Exception? reported = null;
+        _dial.SignalRaised += signal => { if (signal.Kind == SignalKind.Press) throw new InvalidOperationException("pad gone"); };
+        _dial.DwellPressFailed += ex => reported = ex;
+
+        North();
+        Advance(500);
+
+        Assert.Equal("pad gone", reported?.Message);
+    }
+
+    [Fact]
+    public void A_timer_that_fires_after_it_was_cancelled_presses_nothing()
+    {
+        // Real timers can fire just after Dispose (the callback was already waiting for the lock). A fake clock never
+        // does, so this one ignores Dispose: the old slice's timer still fires.
+        var clock = new FakeTimeProvider();
+        var dial = new DialInput(new TimersIgnoreDispose(clock)) { DwellTime = TimeSpan.FromMilliseconds(500) };
+        var signals = new List<Signal>();
+        dial.SignalRaised += signals.Add;
+
+        dial.PointerMoved(0, -100);                       // North: its timer is due at 500 ms
+        clock.Advance(TimeSpan.FromMilliseconds(400));
+        dial.PointerMoved(100, 0);                        // East: North's timer is cancelled, East's is due at 900 ms
+        clock.Advance(TimeSpan.FromMilliseconds(100));    // North's stale timer fires anyway
+        Assert.Empty(signals);
+
+        clock.Advance(TimeSpan.FromMilliseconds(400));
+        Assert.Equal(new[] { EastPress }, signals);
+    }
+
+    /// <summary>Hands out timers whose Dispose does nothing, like a real timer that already fired.</summary>
+    private sealed class TimersIgnoreDispose(TimeProvider inner) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
+        public override long GetTimestamp() => inner.GetTimestamp();
+        public override long TimestampFrequency => inner.TimestampFrequency;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            new Timer(inner.CreateTimer(callback, state, dueTime, period));
+
+        private sealed class Timer(ITimer inner) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => inner.Change(dueTime, period);
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
 }

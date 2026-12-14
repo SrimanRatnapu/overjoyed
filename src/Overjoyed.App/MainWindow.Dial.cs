@@ -26,7 +26,7 @@ public partial class MainWindow
         _settings = _settingsStore.Load(out var problem);
 
         // Theme: the saved one, or (never chosen) High contrast if Windows' high contrast is on, else Dark.
-        var theme = _settings.Theme ?? (SystemParameters.HighContrast ? "HighContrast" : "Dark");
+        var theme = _settings.KnownTheme ?? (SystemParameters.HighContrast ? "HighContrast" : "Dark");
         foreach (var item in ThemePicker.Items.OfType<ComboBoxItem>())
             item.IsSelected = Equals(item.Tag, theme);
         App.ApplyTheme(theme);
@@ -68,12 +68,22 @@ public partial class MainWindow
         MoveDial.Checked += (_, _) => StartMoveMode();
         MoveDial.Unchecked += (_, _) => EndMoveMode();
         MoveDial.PreviewKeyDown += MoveDial_PreviewKeyDown;
+        // Esc ends move mode wherever the focus is. Bubbling KeyDown, so an open drop-down still closes on Esc first.
+        KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape || e.Handled || MoveDial.IsChecked != true) return;
+            MoveDial.IsChecked = false;
+            e.Handled = true;
+        };
+        _dial.DwellPressFailed += ex => Dispatcher.InvokeAsync(() => SetStatus($"The dial couldn't press: {ex.Message}"));
+        SystemParameters.StaticPropertyChanged += OnScreenParameterChanged;
 
         _saveTimer.Tick += (_, _) => SaveSettings();
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         Closed += (_, _) =>
         {
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged; // a static event: would keep us alive
+            SystemParameters.StaticPropertyChanged -= OnScreenParameterChanged; // the same
             SaveSettings();
             CloseOverlay(); // also in move mode, or the app would keep running with no window
         };
@@ -139,8 +149,11 @@ public partial class MainWindow
 
     private void PlaceOverlay()
     {
-        var position = DialPosition();
-        _overlay?.Place(position.Left, position.Top, _settings.DialSize);
+        // Never bigger than the screen without the taskbar (a big dial on a small, scaled-up screen).
+        var area = WorkArea();
+        var size = Math.Min(_settings.DialSize, Math.Min(area.Width, area.Height));
+        var position = DialPosition(size);
+        _overlay?.Place(position.Left, position.Top, size);
     }
 
     // Where the dial is (at its current size, or the given one): the saved place pulled back on screen, or the
@@ -165,6 +178,15 @@ public partial class MainWindow
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
         Dispatcher.InvokeAsync(PlaceOverlay, DispatcherPriority.Background);
 
+    // The same, but raised once WPF itself has updated the screen sizes. Also covers the taskbar moving.
+    private void OnScreenParameterChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SystemParameters.WorkArea) or nameof(SystemParameters.VirtualScreenWidth)
+            or nameof(SystemParameters.VirtualScreenHeight) or nameof(SystemParameters.VirtualScreenLeft)
+            or nameof(SystemParameters.VirtualScreenTop))
+            Dispatcher.InvokeAsync(PlaceOverlay);
+    }
+
     private void ResizeDial(double size)
     {
         var old = _settings.DialSize;
@@ -186,14 +208,15 @@ public partial class MainWindow
     {
         ShowOverlay();
         MoveDial.Focus(); // Alt+M clicks without focusing; the arrow keys need the focus here
-        SetStatus("Moving the dial: use the arrow keys (hold Ctrl for small steps) or drag it with the mouse. " +
-                  "Press Esc or Move dial again to finish.");
+        SetStatus("Moving the dial: use the arrow keys on Move dial (hold Ctrl for small steps) or drag it with " +
+                  "the mouse. Press Esc or Move dial again to finish.");
     }
 
     private void EndMoveMode()
     {
+        // Leaving move mode first ends a drag in progress, which saves where it was dropped.
+        if (_overlay is not null) _overlay.MoveMode = false;
         if (_engine is null) CloseOverlay();
-        else if (_overlay is not null) _overlay.MoveMode = false;
         SaveSettings();
         SetStatus(_engine is null ? "Dial position saved." : "Dial position saved. Hovering the dial presses again.");
     }

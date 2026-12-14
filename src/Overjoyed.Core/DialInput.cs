@@ -87,6 +87,12 @@ public sealed class DialInput : IInputModule
     /// <summary>CurrentSlice or PendingDwell changed. May be raised on any thread (see the class comment).</summary>
     public event Action? StateChanged;
 
+    /// <summary>
+    /// A press that dwell sent (on a timer thread) failed further on, e.g. in an output. The exception would otherwise
+    /// be lost: show it to the user. Raised on the timer thread.
+    /// </summary>
+    public event Action<Exception>? DwellPressFailed;
+
     public void Start() { }
 
     public void Stop() => PointerLeft();
@@ -164,10 +170,12 @@ public sealed class DialInput : IInputModule
             {
                 Raise(new List<Signal> { new(TriggerFor(pending.Dwell.Slice), SignalKind.Press) });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // Nobody up the stack of a timer thread could handle it: the app would just crash mid-game.
-                // The slice stays pressed, so leaving it still sends the Release.
+                // The slice stays pressed, so leaving it still sends the Release. Tell the app (e.g. the pad is gone).
+                try { DwellPressFailed?.Invoke(ex); }
+                catch (Exception) { /* a handler that throws here can't be helped either */ }
             }
         }
     }
