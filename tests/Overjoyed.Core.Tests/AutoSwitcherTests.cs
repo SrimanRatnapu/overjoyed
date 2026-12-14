@@ -135,16 +135,40 @@ public class AutoSwitcherTests
     }
 
     [Fact]
-    public void An_equal_but_different_layout_object_is_switched_to()
+    public void The_layout_in_use_stays_if_it_lists_the_program_too()
     {
-        // E.g. after the layouts were reloaded: the engine should pick up the fresh copy.
-        var oldCopy = new Layout { Name = _notepad.Name, Games = { "notepad" } };
+        // Two layouts for one game (say, dial and gamepad versions): the one the user picked must stay.
+        var second = new Layout { Name = "Notepad, gamepad version", Games = { "notepad" } };
+        var layouts = _layouts.Append(second).ToList();
 
-        var decision = _switcher.Decide("notepad", _layouts, oldCopy);
+        var decision = _switcher.Decide("notepad", layouts, second);
+
+        Assert.Equal(AutoSwitchAction.AlreadyActive, decision.Action);
+        Assert.Same(second, decision.Layout);
+        Assert.False(decision.ShouldSwitch);
+    }
+
+    [Theory]
+    [InlineData("notepad.exe")]
+    [InlineData("Notepad.EXE")]
+    [InlineData(" notepad ")]
+    public void Exe_and_spaces_in_the_layouts_games_still_match(string listed)
+    {
+        var layout = new Layout { Name = "Typed from Task Manager", Games = { listed } };
+
+        var decision = _switcher.Decide("notepad", new[] { layout }, _game);
 
         Assert.True(decision.ShouldSwitch);
-        Assert.Same(_notepad, decision.Layout);
+        Assert.Same(layout, decision.Layout);
     }
+
+    [Fact]
+    public void An_exe_in_the_process_name_still_matches() =>
+        Assert.Same(_notepad, _switcher.Decide("notepad.exe", _layouts, _game).Layout);
+
+    [Fact]
+    public void A_games_entry_of_just_exe_matches_nothing() =>
+        Assert.False(GameNames.Lists(new Layout { Games = { ".exe" } }, ".exe"));
 
     [Fact]
     public void No_layouts_means_keep()

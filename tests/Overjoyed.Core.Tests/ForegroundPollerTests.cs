@@ -30,6 +30,29 @@ public class ForegroundPollerTests
     }
 
     [Fact]
+    public void Stop_waits_for_a_handler_that_is_running_so_nothing_comes_after_it_returns()
+    {
+        using var inHandler = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        InFront("notepad");
+        _poller.Changed += _ => { inHandler.Set(); release.Wait(TimeSpan.FromSeconds(10)); };
+        _poller.Start();
+
+        // Plain threads, so the handler and Stop really run in parallel with each other.
+        var advance = new Thread(() => _clock.Advance(Tick)); // fires the look on another thread
+        advance.Start();
+        Assert.True(inHandler.Wait(TimeSpan.FromSeconds(5)), "The handler never ran.");
+
+        var stop = new Thread(_poller.Stop);
+        stop.Start();
+        Assert.False(stop.Join(200), "Stop returned while a Changed handler was still running.");
+
+        release.Set();
+        Assert.True(stop.Join(TimeSpan.FromSeconds(5)));
+        Assert.True(advance.Join(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public void Polls_every_500_ms_by_default_and_raises_the_first_name()
     {
         InFront("notepad");

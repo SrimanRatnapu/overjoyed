@@ -98,8 +98,21 @@ public partial class MainWindow : Window
         }
     }
 
+    // Messages that come together (e.g. the engine's "Layout: X" and then why it switched) are shown and
+    // announced once: only the last one, so Narrator doesn't read a string of them.
+    private string? _pendingStatus;
+
     private void SetStatus(string message)
     {
+        var alreadyQueued = _pendingStatus is not null;
+        _pendingStatus = message;
+        if (!alreadyQueued) Dispatcher.InvokeAsync(ShowPendingStatus, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    private void ShowPendingStatus()
+    {
+        if (_pendingStatus is not { } message) return;
+        _pendingStatus = null;
         Status.Text = message;
         // Tell Narrator the status changed (works with LiveSetting="Polite" in the XAML).
         UIElementAutomationPeer.FromElement(Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

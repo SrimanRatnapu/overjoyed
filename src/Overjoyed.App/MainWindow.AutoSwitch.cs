@@ -51,11 +51,20 @@ public partial class MainWindow
         var decision = Switcher.Decide(processName, layouts, engine.ActiveLayout);
         if (!decision.ShouldSwitch) return; // other programs keep the current layout
 
-        engine.UseLayout(decision.Layout);
+        try
+        {
+            engine.UseLayout(decision.Layout);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not switch to {decision.Layout?.Name}: {ex.Message}");
+            return;
+        }
         LayoutPicker.SelectedItem = decision.Layout; // disabled while running, but shows what's active
 
-        // UseLayout's own "Layout: ..." message reaches the status line through Dispatcher.InvokeAsync (see
-        // StartEngine), so queue ours after it: the status, and Narrator, end on why it switched.
+        // UseLayout's own "Layout: ..." message reaches SetStatus through Dispatcher.InvokeAsync (see StartEngine).
+        // Queue ours after it: SetStatus shows and announces only the last of messages that come together, so the
+        // status line, and Narrator, say once why it switched.
         Dispatcher.InvokeAsync(() =>
         {
             if (ReferenceEquals(_engine, engine)) SetStatus(decision.Message);

@@ -13,7 +13,8 @@ namespace Overjoyed.Core;
 /// - The first name read after Start is always raised, even if it's the one from before the last Stop.
 /// - After Stop (or Dispose) returns, Changed is not raised again.
 ///
-/// How it works: a one-shot timer, re-armed after each poll, so slow reads never pile up. No async code, so it
+/// How it works: a one-shot timer, re-armed after each poll (a slow read delays the next one instead of
+/// overlapping it). No async code, so it
 /// behaves the same with a fake clock (like OutputTester).
 /// </summary>
 public sealed class ForegroundPoller : IDisposable

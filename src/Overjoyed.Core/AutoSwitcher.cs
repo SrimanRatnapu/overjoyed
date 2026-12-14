@@ -47,7 +47,7 @@ public sealed class AutoSwitcher
     {
         ArgumentNullException.ThrowIfNull(layouts);
 
-        var name = processName?.Trim() ?? "";
+        var name = GameNames.Normalize(processName);
         var shown = Display(name);
 
         if (name.Length == 0)
@@ -56,15 +56,17 @@ public sealed class AutoSwitcher
         if (string.Equals(name, _ownProcessName, StringComparison.OrdinalIgnoreCase))
             return new(AutoSwitchAction.Ignore, name, active, "Overjoyed is in front: layout unchanged.");
 
-        var match = LayoutStore.FindForGame(layouts, name);
+        // The layout already in use wins if it lists this program too: if two layouts list the same game,
+        // the one the user picked must stay, not be replaced by the first in the list.
+        if (active is not null && GameNames.Lists(active, name))
+            return new(AutoSwitchAction.AlreadyActive, name, active, $"{shown} is in front: already using {active.Name}.");
+
+        var match = layouts.FirstOrDefault(l => GameNames.Lists(l, name));
         if (match is null)
         {
             var keeping = active is null ? "no layout for it." : $"no layout for it, keeping {active.Name}.";
             return new(AutoSwitchAction.Keep, name, active, $"{shown} is in front: {keeping}");
         }
-
-        if (ReferenceEquals(match, active))
-            return new(AutoSwitchAction.AlreadyActive, name, active, $"{shown} is in front: already using {match.Name}.");
 
         return new(AutoSwitchAction.Switch, name, match, $"{shown} is in front: {match.Name}.");
     }
@@ -73,4 +75,27 @@ public sealed class AutoSwitcher
     private static string Display(string processName) =>
         processName.Length == 0 ? processName
         : char.ToUpper(processName[0], CultureInfo.InvariantCulture) + processName[1..];
+}
+
+/// <summary>
+/// Compares program names the way people type them in a layout's "games": letter case, spaces around the name and a
+/// trailing ".exe" (as Task Manager's Details tab shows it) don't matter.
+/// </summary>
+public static class GameNames
+{
+    public static string Normalize(string? name)
+    {
+        var trimmed = name?.Trim() ?? "";
+        return trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? trimmed[..^4].TrimEnd() : trimmed;
+    }
+
+    public static bool Same(string? a, string? b) =>
+        string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True if the layout lists this program in its games.</summary>
+    public static bool Lists(Layout layout, string? processName)
+    {
+        var name = Normalize(processName);
+        return name.Length > 0 && layout.Games.Any(g => Same(g, name));
+    }
 }
