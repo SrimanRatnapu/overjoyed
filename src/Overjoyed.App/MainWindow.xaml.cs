@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LoadSettings();
         LoadLayouts();
         Closed += (_, _) => StopEngine();
     }
@@ -59,8 +60,7 @@ public partial class MainWindow : Window
         _engine.UseLayout(layout);
         _engine.Start();
 
-        _overlay = new OverlayWindow(_dial);
-        _overlay.Show();
+        ShowOverlay();
 
         StartStop.Content = "_Stop";
         LayoutPicker.IsEnabled = false;
@@ -74,8 +74,7 @@ public partial class MainWindow : Window
         StopAutoSwitch();
         _engine?.Stop();
         _engine = null;
-        _overlay?.Close();
-        _overlay = null;
+        HideOverlayUnlessMoving();
 
         StartStop.Content = "_Start";
         LayoutPicker.IsEnabled = true;

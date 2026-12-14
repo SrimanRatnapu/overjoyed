@@ -169,14 +169,4 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal("settings.json", Path.GetFileName(path));
         Assert.Equal("Overjoyed", Path.GetFileName(Path.GetDirectoryName(path)));
     }
-
-    [Fact]
-    public void Clone_is_a_separate_copy()
-    {
-        var settings = new AppSettings { DialSize = 300 };
-        var copy = settings.Clone();
-        copy.DialSize = 400;
-
-        Assert.Equal(300, settings.DialSize);
-    }
 }

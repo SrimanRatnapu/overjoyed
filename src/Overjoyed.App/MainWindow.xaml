@@ -45,6 +45,21 @@
               SmallChange="1" LargeChange="4" TickFrequency="1" IsSnapToTickEnabled="True"
               AutomationProperties.Name="Text size" />
 
+      <!-- The dial (task A3). Saved in %AppData%\Overjoyed\settings.json, like the theme and text size. -->
+      <TextBlock Text="Dial" FontWeight="Bold" Margin="0,24,0,0"
+                 AutomationProperties.HeadingLevel="Level2" />
+      <Label Content="Dial si_ze" Target="{Binding ElementName=DialSize}" />
+      <Slider x:Name="DialSize" Minimum="160" Maximum="480" Value="260"
+              SmallChange="10" LargeChange="40" TickFrequency="10" IsSnapToTickEnabled="True"
+              AutomationProperties.Name="Dial size" />
+      <ToggleButton x:Name="MoveDial" Content="_Move dial" Margin="0,16,0,0"
+                    AutomationProperties.HelpText="While on, the arrow keys move the dial (Ctrl for small steps) and you can drag it. Hovering the dial doesn't press anything."
+                    ToolTip="Arrow keys move the dial, Ctrl+arrow in small steps. You can also drag it. Esc to finish." />
+      <Label Content="D_well time" Target="{Binding ElementName=DwellPicker}" />
+      <ComboBox x:Name="DwellPicker"
+                AutomationProperties.HelpText="How long the pointer must stay on a slice before it presses. Off presses at once."
+                ToolTip="How long the pointer must stay on a slice before it presses." />
+
       <TextBlock x:Name="Status" Margin="0,24,0,0" TextWrapping="Wrap" Text="Stopped."
                  AutomationProperties.Name="Status"
                  AutomationProperties.LiveSetting="Polite" />

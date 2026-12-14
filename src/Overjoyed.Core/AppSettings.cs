@@ -61,8 +61,6 @@ public sealed class AppSettings
     public static int NearestDwellChoice(int milliseconds) =>
         DwellChoices.MinBy(choice => Math.Abs((long)choice - milliseconds))!;
 
-    public AppSettings Clone() => (AppSettings)MemberwiseClone();
-
     private static double Clamp(double value, double min, double max, double fallback) =>
         double.IsNaN(value) ? fallback : Math.Clamp(value, min, max);
 }
