@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         OwnInputFilter.IgnoreAllOurInput(this); // the engine's keys and clicks are for the game, not for us
+        WindowHelpers.KeepFocusInView(this);
+        WindowHelpers.FitOnScreen(this);
         LoadSettings();
         WatchHighContrast();
         LoadLayouts();
@@ -64,7 +66,9 @@ public partial class MainWindow : Window
         TestOutputs.IsEnabled = false; // the tester makes its own outputs: never two virtual pads at once
         EditLayouts.IsEnabled = false; // its Try it makes its own outputs too
         SetStatus(string.Join(" ", startProblems.Where(m => !m.StartsWith("Layout:", StringComparison.Ordinal))
-            .Prepend($"Running: {layout.Name}.")));
+            .Prepend($"Running: {layout.Name}.")
+            .Append(MoveDial.IsChecked == true ? "Move dial is on: press Esc to play." : "")
+            .Where(m => m.Length > 0)));
         UpdateAutoSwitch();
     }
 
@@ -121,8 +125,7 @@ public partial class MainWindow : Window
     {
         if (_pendingStatus is not { } message) return;
         _pendingStatus = null;
-        Status.Text = message;
-        // Tell Narrator the status changed (works with LiveSetting="Polite" in the XAML).
-        UIElementAutomationPeer.FromElement(Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        if (message == Status.Text) return; // e.g. "Stopped." again after the editor closes: nothing new to say
+        WindowHelpers.Announce(Status, message);
     }
 }

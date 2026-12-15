@@ -17,7 +17,25 @@ public partial class MainWindow
     private void WatchHighContrast()
     {
         SystemParameters.StaticPropertyChanged += OnSystemParameterChanged;
-        Closed += (_, _) => SystemParameters.StaticPropertyChanged -= OnSystemParameterChanged; // a static event
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        Closed += (_, _) =>
+        {
+            SystemParameters.StaticPropertyChanged -= OnSystemParameterChanged; // static events: would keep us alive
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        };
+    }
+
+    // Switching from one Windows high contrast theme to another (e.g. Black to White) changes the colours but not
+    // SystemParameters.HighContrast: rebuild the theme from the new colours.
+    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != Microsoft.Win32.UserPreferenceCategory.Color) return;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!SystemParameters.HighContrast || ThemePicker.SelectedItem is not ComboBoxItem { Tag: "HighContrast" }) return;
+            App.ApplyTheme("HighContrast");
+            _overlay?.Redraw();
+        });
     }
 
     private void OnSystemParameterChanged(object? sender, PropertyChangedEventArgs e)

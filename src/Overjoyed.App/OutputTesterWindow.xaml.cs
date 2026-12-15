@@ -23,6 +23,8 @@ public partial class OutputTesterWindow : Window
     {
         InitializeComponent();
         Owner = owner;
+        WindowHelpers.KeepFocusInView(this);
+        WindowHelpers.FitOnScreen(this);
         SetBinding(FontSizeProperty, new System.Windows.Data.Binding(nameof(Slider.Value)) { Source = textSize });
 
         _tester.Status += message => Dispatcher.InvokeAsync(() => SetStatus(message));
@@ -98,11 +100,7 @@ public partial class OutputTesterWindow : Window
 
     private void Stop_Click(object sender, RoutedEventArgs e) => _tester.Stop();
 
-    private void SetStatus(string message)
-    {
-        Status.Text = message;
-        UIElementAutomationPeer.FromElement(Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-    }
+    private void SetStatus(string message) => WindowHelpers.Announce(Status, message);
 
     /// <summary>A row in the control list. ToString is what the list shows and Narrator reads.</summary>
     private sealed record ControlItem(string Name, bool IsMove)

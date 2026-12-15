@@ -9,7 +9,13 @@
        this window: Y N D L M G B T O R H E A U V P W I S C), theme colours only, text size follows the main window's
        slider (bound in code), and everything stacks and wraps so it fits at the biggest text size.
        Keys: Enter in the binding form = Add, Delete in the bindings list = Remove, Ctrl+S = Save, Esc = Close. -->
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+  <!-- Two rows: everything else scrolls; the status line stays in view at the bottom, whatever the text size. -->
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+  <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel Margin="24">
       <TextBlock Text="Edit layouts" FontWeight="Bold" Margin="0,0,0,8"
                  AutomationProperties.HeadingLevel="Level1" />
@@ -37,7 +43,7 @@
       <Label Target="{Binding ElementName=GamesBox}">
         <AccessText TextWrapping="Wrap" Text="_Games: program names that switch to this layout, separated by commas" />
       </Label>
-      <TextBox x:Name="GamesBox" AutomationProperties.Name="Games" AutomationProperties.HelpText="For example: notepad, ShotgunKing" />
+      <TextBox x:Name="GamesBox" AutomationProperties.Name="Games" AutomationProperties.HelpText="Program names that switch to this layout, separated by commas. For example: notepad, ShotgunKing" />
 
       <Label Target="{Binding ElementName=BindingList}">
         <AccessText Text="_Bindings" />
@@ -72,7 +78,8 @@
         <Label Target="{Binding ElementName=TriggerPicker}">
           <AccessText Text="_Trigger" />
         </Label>
-        <ComboBox x:Name="TriggerPicker" AutomationProperties.Name="Trigger" SelectionChanged="TriggerPicker_SelectionChanged" />
+        <ComboBox x:Name="TriggerPicker" AutomationProperties.Name="Trigger" SelectionChanged="TriggerPicker_SelectionChanged"
+                  AutomationProperties.HelpText="Pressing Enter in this form adds the binding." />
 
         <Label Target="{Binding ElementName=OutputPicker}">
           <AccessText Text="_Output" />
@@ -93,7 +100,7 @@
         <Label Target="{Binding ElementName=ScaleBox}">
           <AccessText TextWrapping="Wrap" Text="Scal_e (for sticks: 1 is normal, 2 is twice as far)" />
         </Label>
-        <TextBox x:Name="ScaleBox" AutomationProperties.Name="Scale" />
+        <TextBox x:Name="ScaleBox" AutomationProperties.Name="Scale" AutomationProperties.HelpText="For sticks: 1 is normal, 2 is twice as far." />
       </StackPanel>
       <WrapPanel Margin="0,16,0,0">
         <Button Content="_Add" Margin="0,0,8,8" Click="Add_Click"
@@ -108,9 +115,13 @@
         <Button Content="_Save" Margin="0,0,8,8" Click="Save_Click" ToolTip="Save this layout (Ctrl+S)." />
         <Button Content="_Close" IsCancel="True" Margin="0,0,8,8" ToolTip="Close the editor (Esc)." />
       </WrapPanel>
-
-      <TextBlock x:Name="Status" Margin="0,16,0,0" TextWrapping="Wrap" Text=""
-                 AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
   </ScrollViewer>
+    <Border Grid.Row="1" BorderThickness="0,2,0,0" BorderBrush="{DynamicResource ControlBorderBrush}">
+      <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <TextBlock x:Name="Status" Margin="24,12,24,16" TextWrapping="Wrap" Text=""
+                   AutomationProperties.LiveSetting="Polite" />
+      </ScrollViewer>
+    </Border>
+  </Grid>
 </Window>

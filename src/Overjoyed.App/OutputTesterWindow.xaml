@@ -7,7 +7,13 @@
         Foreground="{DynamicResource TextBrush}">
   <!-- Same accessibility rules as MainWindow: keyboard only, labelled controls, theme colours, text size follows
        the main window's slider (bound in code). Enter = Try it, Esc = Close. -->
-  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+  <!-- Two rows: everything else scrolls; the status line stays in view at the bottom, whatever the text size. -->
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+  <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel Margin="24">
       <TextBlock Text="Test outputs" FontWeight="Bold" Margin="0,0,0,8"
                  AutomationProperties.HeadingLevel="Level1" />
@@ -41,9 +47,13 @@
         <Button Content="Sto_p" Margin="0,0,8,8" Click="Stop_Click" />
         <Button Content="Close" IsCancel="True" Margin="0,0,8,8" />
       </WrapPanel>
-
-      <TextBlock x:Name="Status" Margin="0,16,0,0" TextWrapping="Wrap" Text="Pick a control."
-                 AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
   </ScrollViewer>
+    <Border Grid.Row="1" BorderThickness="0,2,0,0" BorderBrush="{DynamicResource ControlBorderBrush}">
+      <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <TextBlock x:Name="Status" Margin="24,12,24,16" TextWrapping="Wrap" Text="Pick a control."
+                   AutomationProperties.LiveSetting="Polite" />
+      </ScrollViewer>
+    </Border>
+  </Grid>
 </Window>

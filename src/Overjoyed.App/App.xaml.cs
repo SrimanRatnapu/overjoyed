@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Windows;
+using System.Windows.Media;
 
 namespace Overjoyed.App;
 
@@ -12,11 +13,25 @@ public partial class App : Application
     /// <summary>Swap the colour theme. fileName is a file in Themes/ without ".xaml", e.g. "HighContrast".</summary>
     public static void ApplyTheme(string fileName)
     {
-        Current.Resources.MergedDictionaries[0] = new ResourceDictionary
-        {
-            Source = new Uri($"pack://application:,,,/Themes/{fileName}.xaml"),
-        };
+        Current.Resources.MergedDictionaries[0] = fileName == "HighContrast" && SystemParameters.HighContrast
+            ? WindowsHighContrastTheme()
+            : new ResourceDictionary { Source = new Uri($"pack://application:,,,/Themes/{fileName}.xaml") };
     }
+
+    // While Windows' high contrast is on, the colours of the user's own Windows high contrast theme (HC Black, White,
+    // Desert, Aquatic...), not the app's fixed black and yellow: some people need a light background, and they chose
+    // their colours for a reason. Same keys as Themes/*.xaml.
+    private static ResourceDictionary WindowsHighContrastTheme() => new()
+    {
+        ["WindowBackgroundBrush"] = new SolidColorBrush(SystemColors.WindowColor),
+        ["TextBrush"] = new SolidColorBrush(SystemColors.WindowTextColor),
+        ["ControlBackgroundBrush"] = new SolidColorBrush(SystemColors.ControlColor),
+        ["ControlBorderBrush"] = new SolidColorBrush(SystemColors.ControlTextColor),
+        ["AccentBrush"] = new SolidColorBrush(SystemColors.HighlightColor),
+        ["FocusBrush"] = new SolidColorBrush(SystemColors.HotTrackColor),
+        ["OverlayFillBrush"] = new SolidColorBrush(SystemColors.WindowColor),
+        ["OverlayStrokeBrush"] = new SolidColorBrush(SystemColors.WindowTextColor),
+    };
 
     protected override void OnStartup(StartupEventArgs e)
     {

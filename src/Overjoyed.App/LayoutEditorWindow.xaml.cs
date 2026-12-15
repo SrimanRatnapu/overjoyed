@@ -32,6 +32,7 @@ public partial class LayoutEditorWindow : Window
     private StoredLayout? _original; // the saved layout being edited, or null for a new one
     private LayoutDraft _draft = new(new Layout { Name = "" });
     private bool _quiet; // true while code fills in the lists, so their SelectionChanged handlers do nothing
+    private bool _asking; // true while a Yes/No question is open: Try it's "Stopped" mustn't talk over it
 
     /// <param name="inputs">The app's input modules: only their trigger lists are used, nothing is started.</param>
     /// <param name="layoutName">The layout to show first (the main window's choice), or null for the first one.</param>
@@ -39,14 +40,15 @@ public partial class LayoutEditorWindow : Window
     {
         InitializeComponent();
         Owner = owner;
+        WindowHelpers.KeepFocusInView(this);
+        WindowHelpers.FitOnScreen(this);
         SetBinding(FontSizeProperty, new System.Windows.Data.Binding(nameof(Slider.Value)) { Source = textSize });
 
-        MaxHeight = SystemParameters.WorkArea.Height; // 760 is taller than a 1080p screen at 150 %
         _store = store;
         _options = new LayoutEditorOptions(inputs, _outputs);
         NameToSelect = layoutName;
 
-        _tester.Status += message => Dispatcher.InvokeAsync(() => SetStatus(message));
+        _tester.Status += message => Dispatcher.InvokeAsync(() => { if (!_asking) SetStatus(message); });
         // Try it sends keys and clicks: they mustn't press this window's buttons (the user's own input still works).
         OwnInputFilter.Attach(this, _tester);
 
@@ -81,8 +83,9 @@ public partial class LayoutEditorWindow : Window
             Edit(result.Find(layoutName) ?? _entries[0]);
         }
 
-        if (result.DescribeProblems() is { } problems) SetStatus(problems);
-        LayoutPicker.Focus();
+        if (result.DescribeProblems() is { } problems) SetStatus($"{Status.Text} {problems}".Trim());
+        if (_entries.Count == 0) FocusName(); // where the instructions say to start
+        else LayoutPicker.Focus();
     }
 
     // ---- Picking, new, duplicate, delete -------------------------------------------------------------------------
@@ -293,7 +296,10 @@ public partial class LayoutEditorWindow : Window
 
         _tester.Stop(); // a key Try it sends later mustn't answer this question
         var question = _draft.IsNew ? $"Save the new layout {DraftName()}?" : $"Save the changes to {DraftName()}?";
-        var answer = MessageBox.Show(this, question, Title, MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
+        _asking = true;
+        MessageBoxResult answer;
+        try { answer = MessageBox.Show(this, question, Title, MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes); }
+        finally { _asking = false; }
         return answer switch
         {
             MessageBoxResult.Yes => Save(),
@@ -330,7 +336,9 @@ public partial class LayoutEditorWindow : Window
         // A message box is a separate window that OwnInputFilter doesn't cover: a key or click Try it sends later
         // (e.g. a "Y" after a 3-second wait) would answer it. So stop any try first.
         _tester.Stop();
-        return MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, icon, MessageBoxResult.No);
+        _asking = true;
+        try { return MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, icon, MessageBoxResult.No); }
+        finally { _asking = false; }
     }
 
     private void FocusName()
@@ -595,11 +603,7 @@ public partial class LayoutEditorWindow : Window
         _started.Clear();
     }
 
-    private void SetStatus(string message)
-    {
-        Status.Text = message;
-        UIElementAutomationPeer.FromElement(Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-    }
+    private void SetStatus(string message) => WindowHelpers.Announce(Status, message);
 
     /// <summary>A row in the bindings list. Text (also ToString) is what the list shows and Narrator reads.</summary>
     private sealed class BindingRow(string text)
