@@ -273,6 +273,16 @@ Shotgun King layout uses all 4 for moving, so the dial alone can't shoot. Once t
   - Sliders: the arrow keys move them, they can be dragged, and the value is visible in every theme.
 - Narrator: with the dial showing, use scan mode (Caps Lock + Space) to find "Overjoyed dial" and hear its status.
 - Turn Windows' high contrast on and off (Left Alt + Left Shift + Print Screen) while the app is open.
+  With it on, the app should use *your* Windows high contrast colours (try HC White and HC Black), and follow a
+  switch between them.
+- Added by the second bug hunt, to check on Windows:
+  - The status line is a strip at the bottom of every window, always visible, at every text size.
+  - Push the text size up with the arrow keys: the slider stays in view. Add 5 bindings with Enter in the editor:
+    the focused field stays in view.
+  - At 200 % display scaling, every window fits on the screen.
+  - Start a second copy of Overjoyed: it says the first is already open, and closes.
+  - Narrator: "There are no layouts yet..." is read when the editor first opens with no layouts; auto-switch
+    messages are read while the game is in front.
 
 **Optional:** if B hasn't done B6, Claude can add the Axe.Windows test so `dotnet test` on Windows catches regressions.
 
