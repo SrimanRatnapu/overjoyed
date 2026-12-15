@@ -268,4 +268,26 @@ public sealed class SettingsTests : IDisposable
         Assert.DoesNotContain("futureThing", json);
         Assert.Contains("keepMe", json);
     }
+
+    [Fact]
+    public void A_settings_file_too_big_to_be_real_is_treated_as_broken_not_read()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "overjoyed-settings-" + Guid.NewGuid());
+        try
+        {
+            var store = new SettingsStore(Path.Combine(folder, "settings.json"));
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(store.Path, new string(' ', (int)LayoutStore.MaxFileBytes + 1) + "{}");
+
+            var settings = store.Load(out var problem);
+
+            Assert.Equal(AppSettings.DefaultDialSize, settings.DialSize);
+            Assert.NotNull(problem);
+            Assert.False(store.KeptReadOnly); // broken, not busy: replacing it is fine (a backup was kept)
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
 }

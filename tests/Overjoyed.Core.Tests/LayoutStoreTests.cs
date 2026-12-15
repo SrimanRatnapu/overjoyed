@@ -386,4 +386,21 @@ public sealed class LayoutStoreTests : IDisposable
     [InlineData("com³.v2", "layout-com³.v2.json")]
     public void Superscript_and_zero_device_names_are_avoided_too(string name, string expected) =>
         Assert.Equal(expected, LayoutStore.FileNameFor(name));
+
+    [Fact]
+    public void A_scale_over_the_limit_is_an_error() =>
+        Assert.Throws<InvalidDataException>(() => LayoutStore.Parse(
+            "{ \"name\": \"x\", \"bindings\": [ { \"trigger\": \"t\", \"output\": \"mouse\", \"control\": \"Cursor\", \"scale\": 1e30 } ] }"));
+
+    [Fact]
+    public void A_layout_file_too_big_to_be_real_is_a_problem_and_the_others_still_load()
+    {
+        WriteUser("good.json", LayoutStore.ToJson(new Layout { Name = "Good" }));
+        File.WriteAllText(Path.Combine(_user, "big.json"), new string(' ', (int)LayoutStore.MaxFileBytes + 1) + "{}");
+
+        var result = _store.LoadAll();
+
+        Assert.Equal(new[] { "Good" }, result.Layouts.Select(l => l.Name));
+        Assert.Equal("big.json", Assert.Single(result.Problems).FileName);
+    }
 }

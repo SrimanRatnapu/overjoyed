@@ -436,6 +436,36 @@ public class EngineTests
         }
     }
 
+    [Fact]
+    public void Many_copies_of_one_binding_press_once()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        var layout = new Layout();
+        for (int i = 0; i < 1000; i++)
+            layout.Bindings.Add(new Binding { Trigger = "dial.north", Output = "fake", Control = i % 2 == 0 ? "Enter" : "ENTER", Behavior = Behavior.Tap });
+        engine.UseLayout(layout);
+        engine.Start();
+        output.Calls.Clear();
+
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        engine.Handle(new Signal("dial.north", SignalKind.Release));
+        for (int t = 0; t < 1000; t++) _clock.Advance(TimeSpan.FromMilliseconds(10));
+
+        Assert.Equal(1, output.Calls.Count(c => c.StartsWith("press")));
+    }
+
+    [Fact]
+    public void A_burst_of_taps_queues_at_most_two_more()
+    {
+        var (engine, output) = Setup(Behavior.Tap);
+        for (int i = 0; i < 50; i++) engine.Handle(new Signal("dial.north", SignalKind.Press)); // within one gap
+
+        for (int t = 0; t < 2000; t += 10) _clock.Advance(TimeSpan.FromMilliseconds(10));
+
+        Assert.Equal(1 + 1 + 2, output.Calls.Count(c => c == "press A")); // the first, its re-press, 2 queued
+    }
+
     private sealed class BrokenInput : IInputModule
     {
         public string Id => "broken";

@@ -121,7 +121,8 @@ public sealed class SettingsStore
         try
         {
             if (!File.Exists(Path)) return new AppSettings();
-            text = ReadWithRetries();
+            // A real settings file is a few hundred bytes: a huge one is treated as broken (below), not read into memory.
+            text = new FileInfo(Path).Length > LayoutStore.MaxFileBytes ? "" : ReadWithRetries();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -135,6 +136,7 @@ public sealed class SettingsStore
 
         try
         {
+            if (text.Length == 0) throw new JsonException("the file is empty, or far too big to be settings");
             return Parse(text);
         }
         catch (JsonException ex)

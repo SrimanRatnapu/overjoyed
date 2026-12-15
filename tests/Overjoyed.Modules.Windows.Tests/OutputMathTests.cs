@@ -117,4 +117,13 @@ public class OutputMathTests
         public bool Equals((float, float) a, (float, float) b) => Math.Abs(a.Item1 - b.Item1) < 1e-5 && Math.Abs(a.Item2 - b.Item2) < 1e-5;
         public int GetHashCode((float, float) p) => 0;
     }
+
+    [Fact]
+    public void A_huge_move_is_capped_and_doesnt_keep_pushing_afterwards()
+    {
+        var steps = new CursorSteps();
+
+        Assert.Equal((CursorSteps.MaxStep, 0), steps.Take(1e30f, 0));
+        Assert.Equal((0, 0), steps.Take(0, 0)); // the stick centred: nothing more
+    }
 }

@@ -103,12 +103,15 @@ public sealed class CursorSteps
 {
     private double _x, _y;
 
+    /// <summary>The most a single move goes, in pixels: more than any screen, so a huge scale can't run away.</summary>
+    public const int MaxStep = 10_000;
+
     public (int Dx, int Dy) Take(float x, float y)
     {
-        if (float.IsFinite(x)) _x += x;
-        if (float.IsFinite(y)) _y += y;
+        if (float.IsFinite(x)) _x = Math.Clamp(_x + x, -MaxStep, MaxStep);
+        if (float.IsFinite(y)) _y = Math.Clamp(_y + y, -MaxStep, MaxStep);
         int dx = (int)Math.Truncate(_x), dy = (int)Math.Truncate(_y);
-        _x -= dx;
+        _x -= dx; // what's left is always under one pixel
         _y -= dy;
         return (dx, dy);
     }

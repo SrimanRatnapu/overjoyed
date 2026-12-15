@@ -31,6 +31,12 @@ public sealed class Binding
     /// <summary>Multiplier for Move signals (sensitivity). Ignored for presses.</summary>
     public float Scale { get; set; } = 1f;
 
+    /// <summary>
+    /// The largest scale allowed (either way). Far beyond any real use (a mouse cursor might want 20); a huge one, e.g.
+    /// in a shared file, would throw the cursor to the screen edge on every move.
+    /// </summary>
+    public const float MaxScale = 1000;
+
     public Binding Clone() => new() { Trigger = Trigger, Output = Output, Control = Control, Behavior = Behavior, Scale = Scale };
 }
 
@@ -288,9 +294,9 @@ public sealed class LayoutStore
             // "Hold, Tap" parses as flags, but a binding has exactly one behavior.
             if (!Enum.IsDefined(binding.Behavior))
                 throw new InvalidDataException($"Binding {i + 1}: \"{binding.Behavior}\" isn't a behavior. Use Hold, Tap or Toggle.");
-            // 1e39 reads as infinity, which would send NaN to the stick.
-            if (!float.IsFinite(binding.Scale))
-                throw new InvalidDataException($"Binding {i + 1}: the scale has to be a normal number.");
+            // 1e39 reads as infinity, which would send NaN to the stick; a huge scale throws the cursor around.
+            if (!float.IsFinite(binding.Scale) || Math.Abs(binding.Scale) > Binding.MaxScale)
+                throw new InvalidDataException($"Binding {i + 1}: the scale has to be a number up to {Binding.MaxScale}.");
         }
         return layout;
     }
@@ -365,10 +371,18 @@ public sealed class LayoutStore
         }
     }
 
+    /// <summary>
+    /// The largest layout file read. A real one is a few kilobytes; a huge one (by mistake, or on purpose in a shared
+    /// download) would be read whole into memory and could stop the app from starting.
+    /// </summary>
+    public const long MaxFileBytes = 1024 * 1024;
+
     private static Layout? TryLoad(string path, List<LayoutProblem> problems)
     {
         try
         {
+            if (new FileInfo(path).Length > MaxFileBytes)
+                throw new InvalidDataException($"The file is too big for a layout (over {MaxFileBytes / 1024} KB).");
             return Parse(File.ReadAllText(path));
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)

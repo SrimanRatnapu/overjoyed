@@ -216,7 +216,7 @@ public class LayoutDraftTests
         layout.Bindings[1].Scale = 0;
         layout.Bindings[2].Scale = float.NaN;
 
-        Assert.Equal(new[] { "Binding 2: scale must be a number above 0.", "Binding 3: scale must be a number above 0." },
+        Assert.Equal(new[] { "Binding 2: scale must be a number above 0 and up to 1000.", "Binding 3: scale must be a number above 0 and up to 1000." },
             new LayoutDraft(layout).Check([]));
     }
 
@@ -392,8 +392,8 @@ public class LayoutEditorOptionsTests
     [InlineData("dial.north", "pad", "LeftStick", "1", "Pick a control.")] // a press can't drive a stick
     [InlineData("pad.Stick", "pad", "A", "1", "Pick a control.")]          // a stick can't drive a button
     [InlineData("pad.Stick", "keys", "W", "1", "KEYS has nothing a stick can drive. Pick another output.")]
-    [InlineData("pad.Stick", "pad", "LeftStick", "0", "Scale must be a number above 0, for example 1 or 1.5.")]
-    [InlineData("pad.Stick", "pad", "LeftStick", "fast", "Scale must be a number above 0, for example 1 or 1.5.")]
+    [InlineData("pad.Stick", "pad", "LeftStick", "0", "Scale must be a number above 0 and up to 1000, for example 1 or 1.5.")]
+    [InlineData("pad.Stick", "pad", "LeftStick", "fast", "Scale must be a number above 0 and up to 1000, for example 1 or 1.5.")]
     public void TryMakeBinding_says_whats_missing(string? trigger, string? output, string? control, string scale, string expected)
     {
         Assert.Null(Options.TryMakeBinding(trigger, output, control, Behavior.Hold, scale, out var problem));
@@ -443,7 +443,7 @@ public class LayoutNamesTests
 
         var problems = new LayoutDraft(layout).Check([], trigger => trigger == "pad.stick");
 
-        Assert.Equal(new[] { "Binding 4: scale must be a number above 0." }, problems);
+        Assert.Equal(new[] { "Binding 4: scale must be a number above 0 and up to 1000." }, problems);
     }
 
     [Fact]

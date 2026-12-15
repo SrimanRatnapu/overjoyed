@@ -27,6 +27,7 @@ public sealed class Engine
     private readonly TimeProvider _time;
 
     private Layout _layout = Layout.Empty;
+    private List<Binding> _bindings = new(); // _layout's bindings without exact repeats
     private bool _running;
 
     /// <param name="time">The clock for Tap releases. Tests pass a FakeTimeProvider; null = the system clock.</param>
@@ -84,7 +85,8 @@ public sealed class Engine
         {
             ReleaseAll();
             _layout = layout;
-            foreach (var binding in layout.Bindings)
+            _bindings = Distinct(layout).ToList();
+            foreach (var binding in _bindings)
             {
                 if (binding.Behavior == Behavior.Hold && _activeTriggers.Contains(binding.Trigger))
                     Safely(() => Apply(binding, new Signal(binding.Trigger, SignalKind.Press)), $"{binding.Output} {binding.Control}");
@@ -204,7 +206,7 @@ public sealed class Engine
             }
 
             var layout = _layout;
-            foreach (var binding in layout.Bindings)
+            foreach (var binding in _bindings)
             {
                 // One output failing (e.g. the virtual pad's driver went away) mustn't skip the other bindings, or
                 // throw into the input's thread (the UI, or a dwell timer).
@@ -252,8 +254,9 @@ public sealed class Engine
                 {
                     if (!earlier.Down)
                     {
-                        // Still waiting out a gap: one more press after the coming one, not instead of it.
-                        earlier.Queued++;
+                        // Still waiting out a gap: one more press after the coming one, not instead of it. Capped,
+                        // so a burst of taps (or a layout with many copies of one binding) can't queue a long storm.
+                        earlier.Queued = Math.Min(earlier.Queued + 1, MaxQueuedTaps);
                         break;
                     }
                     // A second tap while the first is still down: let go now, and press again after TapGap, so a game
@@ -330,6 +333,13 @@ public sealed class Engine
             }
         }
     }
+
+    private const int MaxQueuedTaps = 2;
+
+    // A layout's bindings, without exact repeats (same trigger, output and control): a file with many copies of one
+    // binding would otherwise press that control many times per press.
+    private static IEnumerable<Binding> Distinct(Layout layout) =>
+        layout.Bindings.DistinctBy(b => (b.Trigger.ToUpperInvariant(), b.Output.ToUpperInvariant(), b.Control.ToUpperInvariant()));
 
     private sealed class TapState
     {

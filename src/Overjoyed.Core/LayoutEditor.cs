@@ -105,8 +105,8 @@ public sealed class LayoutDraft
         ArgumentNullException.ThrowIfNull(binding);
         if (string.IsNullOrWhiteSpace(binding.Trigger) || string.IsNullOrWhiteSpace(binding.Output) || string.IsNullOrWhiteSpace(binding.Control))
             return "Pick a trigger, an output and a control.";
-        if (!(binding.Scale > 0) || float.IsInfinity(binding.Scale))
-            return "Scale must be a number above 0.";
+        if (!(binding.Scale > 0) || binding.Scale > Binding.MaxScale)
+            return $"Scale must be a number above 0 and up to {Binding.MaxScale}.";
 
         for (int i = 0; i < _bindings.Count; i++)
         {
@@ -138,8 +138,8 @@ public sealed class LayoutDraft
             var b = _bindings[i];
             if (string.IsNullOrWhiteSpace(b.Trigger) || string.IsNullOrWhiteSpace(b.Output) || string.IsNullOrWhiteSpace(b.Control))
                 problems.Add($"Binding {i + 1}: pick a trigger, an output and a control.");
-            if ((isMoveTrigger is null || isMoveTrigger(b.Trigger)) && (!(b.Scale > 0) || float.IsInfinity(b.Scale)))
-                problems.Add($"Binding {i + 1}: scale must be a number above 0.");
+            if ((isMoveTrigger is null || isMoveTrigger(b.Trigger)) && (!(b.Scale > 0) || b.Scale > Binding.MaxScale))
+                problems.Add($"Binding {i + 1}: scale must be a number above 0 and up to {Binding.MaxScale}.");
 
             var first = _bindings.FindIndex(0, i, b => SameAction(b, _bindings[i]));
             if (first >= 0)
@@ -280,9 +280,9 @@ public sealed class LayoutEditorOptions
         }
 
         float scale = 1;
-        if (triggerOption.IsMove && (!LayoutDraft.TryParseScale(scaleText, out scale) || scale <= 0))
+        if (triggerOption.IsMove && (!LayoutDraft.TryParseScale(scaleText, out scale) || scale <= 0 || scale > Binding.MaxScale))
         {
-            problem = "Scale must be a number above 0, for example 1 or 1.5.";
+            problem = $"Scale must be a number above 0 and up to {Binding.MaxScale}, for example 1 or 1.5.";
             return null;
         }
 
