@@ -104,7 +104,7 @@ public sealed class DialInput : IInputModule
                     }
                     var signals = new List<Signal>();
                     CancelPending();
-                    Enter(pending.Dwell.Slice, signals);
+                    Enter(pending.Dwell.Slice, signals, Time.GetTimestamp()); // the new dwell starts now
                     Raise(signals);
                 }
             }
@@ -188,13 +188,14 @@ public sealed class DialInput : IInputModule
             // Leaving a pressed or waiting slice: wait a moment before believing it.
             if (_away is null)
             {
-                var away = new Away(target);
+                var away = new Away(target, Time.GetTimestamp());
                 _away = away;
                 away.Timer = Time.CreateTimer(OnGraceTimer, away, _graceTime, Timeout.InfiniteTimeSpan);
             }
-            else
+            else if (_away.Target != target)
             {
                 _away.Target = target;
+                _away.EnteredAt = Time.GetTimestamp();
             }
             return;
         }
@@ -224,7 +225,7 @@ public sealed class DialInput : IInputModule
         {
             if (_away is not { } away || !ReferenceEquals(away, state)) return;
             CancelAway();
-            RaiseSafely(() => MoveTo(away.Target));
+            RaiseSafely(() => MoveTo(away.Target, away.EnteredAt));
         }
     }
 
@@ -238,7 +239,9 @@ public sealed class DialInput : IInputModule
         SliceCount == 4 ? $"dial.{FourNames[slice]}" : $"dial.slice{slice}";
 
     // The pointer went into another slice (or the dead zone, or off the dial). Called with the lock held.
-    private void MoveTo(int? slice)
+    // enteredAt: when it got there (a GetTimestamp value), if earlier than now: after a grace time, the dwell counts
+    // from when the pointer arrived, so changing direction doesn't cost the grace time on top of the dwell.
+    private void MoveTo(int? slice, long? enteredAt = null)
     {
         CancelAway();
         bool changed = _pressed is not null || _pending is not null;
@@ -253,7 +256,7 @@ public sealed class DialInput : IInputModule
         }
         if (slice is int now)
         {
-            Enter(now, signals);
+            Enter(now, signals, enteredAt ?? Time.GetTimestamp());
             changed = true;
         }
 
@@ -261,9 +264,10 @@ public sealed class DialInput : IInputModule
     }
 
     // Press the slice now, or start its dwell timer. Called with the lock held, nothing pressed or pending.
-    private void Enter(int slice, List<Signal> signals)
+    private void Enter(int slice, List<Signal> signals, long enteredAt)
     {
-        if (_dwellTime <= TimeSpan.Zero)
+        var left = _dwellTime - Time.GetElapsedTime(enteredAt);
+        if (left <= TimeSpan.Zero)
         {
             _pressed = slice;
             signals.Add(new Signal(TriggerFor(slice), SignalKind.Press));
@@ -271,10 +275,10 @@ public sealed class DialInput : IInputModule
         }
 
         // A steady timestamp, like the dwell's own timer: a clock change mid-dwell mustn't jump the progress fill.
-        var pending = new PendingPress(new DialDwell(slice, Time.GetTimestamp(), _dwellTime));
+        var pending = new PendingPress(new DialDwell(slice, enteredAt, _dwellTime));
         _pending = pending;
         // The timer waits for the lock, so it can't fire before Timer is set.
-        pending.Timer = Time.CreateTimer(OnDwellTimer, pending, _dwellTime, Timeout.InfiniteTimeSpan);
+        pending.Timer = Time.CreateTimer(OnDwellTimer, pending, left, Timeout.InfiniteTimeSpan);
     }
 
     // On a timer thread (or, with a fake clock, inside its Advance).
@@ -335,9 +339,10 @@ public sealed class DialInput : IInputModule
         public bool DueWhileAway { get; set; } // its time came while the pointer was briefly away
     }
 
-    private sealed class Away(int? target)
+    private sealed class Away(int? target, long enteredAt)
     {
         public int? Target { get; set; } = target; // where the pointer is now (another slice, or null)
+        public long EnteredAt { get; set; } = enteredAt; // when it got to Target (GetTimestamp)
         public ITimer? Timer { get; set; }
     }
 }

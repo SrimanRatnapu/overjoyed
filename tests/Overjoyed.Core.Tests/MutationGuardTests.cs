@@ -72,14 +72,14 @@ public class MutationGuardTests
         Assert.Equal(new[] { "move LeftStick 1 0", "move LeftStick 0 0" }, output.Calls);
     }
 
-    [Fact] // Engine.cs:326 _held.Clear(): the re-applied hold must actually press in the new layout (same control)
-    public void a_hold_still_held_is_pressed_again_after_switching_to_a_layout_with_the_same_control()
+    [Fact] // a hold still held stays down (no release and press again) in a layout that holds the same control
+    public void a_hold_still_held_stays_down_after_switching_to_a_layout_with_the_same_control()
     {
         var layout = One("dial.north", "fake", "A");
         var (engine, output) = Running(layout);
         engine.Handle(new Signal("dial.north", SignalKind.Press));
         engine.UseLayout(layout.Clone());
-        Assert.Equal(new[] { "press A", "release A", "press A" }, output.Calls);
+        Assert.Equal(new[] { "press A" }, output.Calls);
         engine.Handle(new Signal("dial.north", SignalKind.Release));
         Assert.Equal("release A", output.Calls[^1]);
     }
@@ -89,7 +89,7 @@ public class MutationGuardTests
     {
         var (engine, output) = Running(One("dial.north", "fake", "A", Behavior.Tap));
         engine.Handle(new Signal("dial.north", SignalKind.Press));
-        _clock.Advance(TimeSpan.FromMilliseconds(200));
+        for (int i = 0; i < 40; i++) _clock.Advance(TimeSpan.FromMilliseconds(5)); // past TapTime and TapGap
         engine.Handle(new Signal("dial.north", SignalKind.Press));
         Assert.Equal(new[] { "press A", "release A", "press A" }, output.Calls);
     }
@@ -100,10 +100,10 @@ public class MutationGuardTests
         var (engine, output) = Running(One("dial.north", "fake", "A", Behavior.Tap), new TimersIgnoreDispose(_clock));
         engine.Handle(new Signal("dial.north", SignalKind.Press));      // down at 0, due up at 50
         _clock.Advance(TimeSpan.FromMilliseconds(10));
-        engine.Handle(new Signal("dial.north", SignalKind.Press));      // up at 10, down again at 30, up at 80
-        for (int i = 0; i < 6; i++) _clock.Advance(TimeSpan.FromMilliseconds(10)); // to 70: old timer fired at 50
+        engine.Handle(new Signal("dial.north", SignalKind.Press));      // queued: up at 50, down again at 90, up at 140
+        for (int i = 0; i < 25; i++) _clock.Advance(TimeSpan.FromMilliseconds(5)); // to 135: stale timers fired
         Assert.Equal(new[] { "press A", "release A", "press A" }, output.Calls);
-        _clock.Advance(TimeSpan.FromMilliseconds(10));
+        _clock.Advance(TimeSpan.FromMilliseconds(5));
         Assert.Equal(new[] { "press A", "release A", "press A", "release A" }, output.Calls);
     }
 
@@ -338,9 +338,9 @@ public class MutationGuardTests
         engine.Start();
         engine.UseLayout(One("dial.north", "pad", "A", Behavior.Tap));
         engine.Handle(new Signal("dial.north", SignalKind.Press));
-        engine.Handle(new Signal("dial.north", SignalKind.Press)); // second tap: release, gap, press
+        engine.Handle(new Signal("dial.north", SignalKind.Press)); // second tap: queued for after the gap
         pad.FailPress = true;
-        _clock.Advance(TimeSpan.FromMilliseconds(100));
+        for (int i = 0; i < 30; i++) _clock.Advance(TimeSpan.FromMilliseconds(5));
         Assert.Contains(logs, l => l.Contains("pad A failed"));
     }
 

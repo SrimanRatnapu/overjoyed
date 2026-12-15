@@ -475,4 +475,38 @@ public class DwellTests
         Assert.False(DialMath.IsNear(0, -20, 0, 4, 30, 8));              // too close to the centre
         Assert.False(DialMath.IsNear(double.NaN, 1, 0, 4, 30, 8));
     }
+
+    [Fact]
+    public void After_a_grace_time_the_next_slices_dwell_counts_from_when_the_pointer_got_there()
+    {
+        _dial.GraceTime = TimeSpan.FromMilliseconds(150);
+        North();
+        for (int i = 0; i < 50; i++) Advance(10); // north pressed at 500
+        _signals.Clear();
+
+        East(); // at 500: the grace time starts, and so does east's dwell
+        for (int i = 0; i < 15; i++) Advance(10); // grace over at 650: north let go
+        Assert.Equal(new[] { NorthRelease }, _signals);
+        Assert.Equal(0.3, _dial.PendingDwell!.Progress(_clock), precision: 6); // 150 of 500 already done
+
+        for (int i = 0; i < 34; i++) Advance(10);
+        Assert.Equal(new[] { NorthRelease }, _signals); // at 990: not yet
+        Advance(10);
+        Assert.Equal(new[] { NorthRelease, EastPress }, _signals); // at 1000: 500 after the pointer got to east
+    }
+
+    [Fact]
+    public void A_dwell_shorter_than_the_grace_time_presses_the_next_slice_as_soon_as_the_grace_ends()
+    {
+        _dial.DwellTime = TimeSpan.FromMilliseconds(100);
+        _dial.GraceTime = TimeSpan.FromMilliseconds(150);
+        North();
+        for (int i = 0; i < 10; i++) Advance(10);
+        _signals.Clear();
+
+        East();
+        for (int i = 0; i < 15; i++) Advance(10);
+
+        Assert.Equal(new[] { NorthRelease, EastPress }, _signals);
+    }
 }

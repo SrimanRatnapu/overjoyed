@@ -94,7 +94,7 @@ public class EngineTests
         engine.Handle(new Signal("dial.north", SignalKind.Press));
         _clock.Advance(TimeSpan.FromMilliseconds(20));
         engine.Handle(new Signal("dial.north", SignalKind.Press));
-        for (int t = 0; t < 100; t += 10) _clock.Advance(TimeSpan.FromMilliseconds(10)); // time passes in small steps
+        for (int t = 0; t < 200; t += 10) _clock.Advance(TimeSpan.FromMilliseconds(10)); // time passes in small steps
 
         Assert.Equal(new[] { "press A", "release A", "press A", "release A" }, output.Calls);
     }
@@ -200,21 +200,79 @@ public class EngineTests
     }
 
     [Fact]
-    public void A_quick_second_tap_lets_go_for_a_moment_so_a_game_polling_each_frame_sees_two_presses()
+    public void A_quick_second_tap_waits_so_a_game_polling_each_frame_sees_two_full_presses()
     {
         var (engine, output) = Setup(Behavior.Tap);
 
         engine.Handle(new Signal("dial.north", SignalKind.Press));
         _clock.Advance(TimeSpan.FromMilliseconds(30));
         engine.Handle(new Signal("dial.north", SignalKind.Press));
-        Assert.Equal(new[] { "press A", "release A" }, output.Calls); // up now...
+        Assert.Equal(new[] { "press A" }, output.Calls);              // the first isn't cut short...
+        _clock.Advance(TimeSpan.FromMilliseconds(20));
+        Assert.Equal(new[] { "press A", "release A" }, output.Calls); // ...it's down its full 50 ms
 
-        _clock.Advance(TimeSpan.FromMilliseconds(19));
-        Assert.Equal(2, output.Calls.Count);                          // ...and still up for the whole gap
+        _clock.Advance(TimeSpan.FromMilliseconds(39));
+        Assert.Equal(2, output.Calls.Count);                          // up for the whole gap
         _clock.Advance(TimeSpan.FromMilliseconds(1));
         Assert.Equal(new[] { "press A", "release A", "press A" }, output.Calls);
         _clock.Advance(TimeSpan.FromMilliseconds(50));
         Assert.Equal(new[] { "press A", "release A", "press A", "release A" }, output.Calls);
+    }
+
+    [Fact]
+    public void A_tap_soon_after_the_last_one_ended_still_waits_out_the_gap()
+    {
+        var (engine, output) = Setup(Behavior.Tap);
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        for (int t = 0; t < 60; t += 5) _clock.Advance(TimeSpan.FromMilliseconds(5)); // up at 50
+
+        engine.Handle(new Signal("dial.north", SignalKind.Press)); // at 60: only 10 ms after letting go
+        Assert.Equal(new[] { "press A", "release A" }, output.Calls);
+        for (int t = 60; t < 90; t += 5) _clock.Advance(TimeSpan.FromMilliseconds(5));
+
+        Assert.Equal(new[] { "press A", "release A", "press A" }, output.Calls); // at 90
+    }
+
+    [Fact]
+    public void Every_tap_is_down_its_full_time_and_up_at_least_the_gap_whatever_the_timing()
+    {
+        var random = new Random(7);
+        for (int run = 0; run < 200; run++)
+        {
+            var output = new TimedOutput(_clock);
+            var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+            engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "t", Output = "fake", Control = "A", Behavior = Behavior.Tap } } });
+            engine.Start();
+            for (int ms = 0; ms < 600; ms++)
+            {
+                if (random.Next(25) == 0) engine.Handle(new Signal("t", SignalKind.Press));
+                _clock.Advance(TimeSpan.FromMilliseconds(1));
+            }
+            for (int ms = 0; ms < 500; ms++) _clock.Advance(TimeSpan.FromMilliseconds(1));
+
+            var events = output.Events;
+            Assert.True(events.Count % 2 == 0, $"run {run}: something is still down");
+            for (int i = 0; i < events.Count; i++)
+            {
+                Assert.Equal(i % 2 == 0 ? "press" : "release", events[i].What);
+                if (i % 2 == 1) Assert.Equal(engine.TapTime, events[i].At - events[i - 1].At);
+                else if (i > 0) Assert.True(events[i].At - events[i - 1].At >= engine.TapGap, $"run {run}: a gap of {(events[i].At - events[i - 1].At).TotalMilliseconds} ms");
+            }
+        }
+    }
+
+    private sealed class TimedOutput(TimeProvider time) : IOutputModule
+    {
+        public List<(string What, TimeSpan At)> Events { get; } = new();
+        private readonly long _start = time.GetTimestamp();
+        public string Id => "fake";
+        public string DisplayName => "Fake";
+        public IReadOnlyList<string> Controls => new[] { "A" };
+        public void Start() { }
+        public void Stop() { }
+        public void Press(string control) => Events.Add(("press", time.GetElapsedTime(_start)));
+        public void Release(string control) => Events.Add(("release", time.GetElapsedTime(_start)));
+        public void Move(string control, float x, float y) { }
     }
 
     [Fact]
@@ -463,7 +521,7 @@ public class EngineTests
 
         for (int t = 0; t < 2000; t += 10) _clock.Advance(TimeSpan.FromMilliseconds(10));
 
-        Assert.Equal(1 + 1 + 2, output.Calls.Count(c => c == "press A")); // the first, its re-press, 2 queued
+        Assert.Equal(1 + 2, output.Calls.Count(c => c == "press A")); // the first, then 2 queued
     }
 
     [Fact]
@@ -484,6 +542,24 @@ public class EngineTests
         engine.Handle(new Signal("dial.north", SignalKind.Release)); // already up
 
         Assert.Equal(new[] { "press Space", "release space" }, output.Calls);
+    }
+
+    [Fact]
+    public void Switching_layout_lets_go_of_keys_the_new_one_doesnt_hold_and_keeps_the_rest_down()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        Binding Hold(string key) => new() { Trigger = "dial.north", Output = "fake", Control = key, Behavior = Behavior.Hold };
+        engine.UseLayout(new Layout { Bindings = { Hold("W"), Hold("Shift") } });
+        engine.Start();
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        output.Calls.Clear();
+
+        engine.UseLayout(new Layout { Bindings = { Hold("w"), Hold("Space") } });
+
+        Assert.Equal(new[] { "release Shift", "press Space" }, output.Calls); // W stays down: no second key-down
+        engine.Handle(new Signal("dial.north", SignalKind.Release));
+        Assert.Contains("release w", output.Calls); // let go by the new layout's binding, as it spells it
     }
 
     private sealed class BrokenInput : IInputModule
@@ -573,16 +649,19 @@ public class EngineTests
     }
 
     [Fact]
-    public void A_second_tap_whose_release_fails_still_presses_again()
+    public void A_queued_tap_whose_press_fails_lets_the_next_tap_start_afresh()
     {
         var (engine, output) = SetupFailing(Behavior.Tap);
         engine.Handle(new Signal("dial.north", SignalKind.Press));
-        output.FailRelease = true;
-        engine.Handle(new Signal("dial.north", SignalKind.Press)); // while the first is down: the let-go fails
-        output.FailRelease = false;
-        for (int t = 0; t < 200; t += 10) _clock.Advance(TimeSpan.FromMilliseconds(10));
+        engine.Handle(new Signal("dial.north", SignalKind.Press)); // queued
+        for (int t = 0; t < 60; t += 5) _clock.Advance(TimeSpan.FromMilliseconds(5));
+        output.FailPress = true;
+        for (int t = 60; t < 100; t += 5) _clock.Advance(TimeSpan.FromMilliseconds(5)); // the queued press fails
+        output.FailPress = false;
 
-        Assert.Equal(new[] { "press A", "press A", "release A" }, output.Calls);
+        Tap(engine);
+
+        Assert.Equal(new[] { "press A", "release A", "press A", "release A" }, output.Calls);
     }
 
     [Theory]
