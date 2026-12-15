@@ -246,8 +246,10 @@ public sealed class Engine
                 }
                 break;
 
+            // When a call to the output throws (e.g. SendInput on the lock screen), the bookkeeping is put back the
+            // way it was, so the control isn't left dead, and a key that didn't let go is let go again later.
             case SignalKind.Press when binding.Behavior == Behavior.Hold:
-                if (_held.Add(key)) output.Press(binding.Control);
+                if (_held.Add(key)) Undoing(() => output.Press(binding.Control), () => _held.Remove(key));
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Tap:
@@ -262,29 +264,45 @@ public sealed class Engine
                     }
                     // A second tap while the first is still down: let go now, and press again after TapGap, so a game
                     // reading once a frame sees the gap (a second press, not one long one).
+                    // The next step is set up first: if the release throws, it still presses again and lets go.
                     earlier.Down = false;
-                    output.Release(binding.Control);
                     ScheduleTapStep(key, earlier, TapGap);
+                    output.Release(binding.Control);
                     break;
                 }
 
                 var tap = new TapState();
                 _taps[key] = tap; // before its timer exists: a timer that fires at once must find it
-                output.Press(binding.Control);
+                Undoing(() => output.Press(binding.Control), () => _taps.Remove(key)); // or later taps queue forever
                 tap.Down = true;
                 ScheduleTapStep(key, tap, TapTime);
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Toggle:
-                if (_held.Remove(key)) output.Release(binding.Control);
-                else { _held.Add(key); output.Press(binding.Control); }
+                if (_held.Remove(key)) Undoing(() => output.Release(binding.Control), () => _held.Add(key));
+                else { _held.Add(key); Undoing(() => output.Press(binding.Control), () => _held.Remove(key)); }
                 break;
 
             case SignalKind.Release when binding.Behavior == Behavior.Hold:
-                if (_held.Remove(key)) output.Release(binding.Control);
+                if (_held.Remove(key)) Undoing(() => output.Release(binding.Control), () => _held.Add(key));
                 break;
 
             // Release for Tap/Toggle: nothing to do.
+        }
+    }
+
+    // Make a call to an output; if it throws, undo the bookkeeping done for it, then let the exception go on (to
+    // ApplySafely, which logs it).
+    private static void Undoing(Action call, Action undo)
+    {
+        try
+        {
+            call();
+        }
+        catch
+        {
+            undo();
+            throw;
         }
     }
 
@@ -313,8 +331,15 @@ public sealed class Engine
 
             if (tap.Down)
             {
+                if (!TrySafely(() => output.Release(key.Control), $"{key.Output} {key.Control}"))
+                {
+                    // Still down: kept, with no timer, so Stop, a layout switch or the next tap lets go again.
+                    tap.Timer?.Dispose();
+                    tap.Timer = null;
+                    tap.Queued = 0;
+                    return;
+                }
                 tap.Down = false;
-                Safely(() => output.Release(key.Control), $"{key.Output} {key.Control}");
                 if (tap.Queued > 0)
                 {
                     tap.Queued--;
@@ -395,16 +420,21 @@ public sealed class Engine
     }
 
     // Run a call to a module; if it throws, say so in the Log instead of passing the exception on.
-    private void Safely(Action call, string what)
+    private void Safely(Action call, string what) => TrySafely(call, what);
+
+    // Safely, and say whether the call worked.
+    private bool TrySafely(Action call, string what)
     {
         try
         {
             call();
+            return true;
         }
         catch (Exception ex)
         {
             try { Log?.Invoke($"{what} failed: {ex.Message}"); }
             catch (Exception) { /* a Log handler that throws can't be helped */ }
+            return false;
         }
     }
 }

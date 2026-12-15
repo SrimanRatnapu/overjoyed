@@ -501,6 +501,123 @@ public class EngineTests
         public Signal? Process(Signal signal) => throw new InvalidOperationException("bug");
     }
 
+    // Records like FakeOutput, but each call can be made to throw (e.g. SendInput on the lock screen).
+    private sealed class SometimesFailingOutput : IOutputModule
+    {
+        public bool FailPress { get; set; }
+        public bool FailRelease { get; set; }
+        public List<string> Calls { get; } = new();
+        public string Id => "fake";
+        public string DisplayName => "Fake";
+        public IReadOnlyList<string> Controls => new[] { "A" };
+        public void Start() { }
+        public void Stop() { }
+        public void Press(string control) { if (FailPress) throw new InvalidOperationException("refused"); Calls.Add($"press {control}"); }
+        public void Release(string control) { if (FailRelease) throw new InvalidOperationException("refused"); Calls.Add($"release {control}"); }
+        public void Move(string control, float x, float y) { }
+    }
+
+    private (Engine, SometimesFailingOutput) SetupFailing(Behavior behavior)
+    {
+        var output = new SometimesFailingOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "A", Behavior = behavior } } });
+        engine.Start();
+        return (engine, output);
+    }
+
+    private void Tap(Engine engine)
+    {
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        engine.Handle(new Signal("dial.north", SignalKind.Release));
+        for (int t = 0; t < 200; t += 10) _clock.Advance(TimeSpan.FromMilliseconds(10));
+    }
+
+    [Fact]
+    public void A_tap_whose_press_fails_doesnt_leave_the_control_dead()
+    {
+        var (engine, output) = SetupFailing(Behavior.Tap);
+        output.FailPress = true;
+        Tap(engine);
+        output.FailPress = false;
+
+        Tap(engine);
+
+        Assert.Equal(new[] { "press A", "release A" }, output.Calls);
+    }
+
+    [Fact]
+    public void A_tap_whose_release_fails_is_let_go_again_by_Stop()
+    {
+        var (engine, output) = SetupFailing(Behavior.Tap);
+        output.FailRelease = true;
+        Tap(engine);
+        output.FailRelease = false;
+
+        engine.Stop();
+
+        Assert.Equal(new[] { "press A", "release A" }, output.Calls);
+    }
+
+    [Fact]
+    public void A_tap_whose_release_fails_is_let_go_by_the_next_tap()
+    {
+        var (engine, output) = SetupFailing(Behavior.Tap);
+        output.FailRelease = true;
+        Tap(engine);
+        output.FailRelease = false;
+
+        Tap(engine);
+
+        Assert.Equal(new[] { "press A", "release A", "press A", "release A" }, output.Calls);
+    }
+
+    [Fact]
+    public void A_second_tap_whose_release_fails_still_presses_again()
+    {
+        var (engine, output) = SetupFailing(Behavior.Tap);
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        output.FailRelease = true;
+        engine.Handle(new Signal("dial.north", SignalKind.Press)); // while the first is down: the let-go fails
+        output.FailRelease = false;
+        for (int t = 0; t < 200; t += 10) _clock.Advance(TimeSpan.FromMilliseconds(10));
+
+        Assert.Equal(new[] { "press A", "press A", "release A" }, output.Calls);
+    }
+
+    [Theory]
+    [InlineData(Behavior.Hold)]
+    [InlineData(Behavior.Toggle)]
+    public void A_key_whose_release_fails_is_let_go_again_by_Stop(Behavior behavior)
+    {
+        var (engine, output) = SetupFailing(behavior);
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        output.FailRelease = true;
+        if (behavior == Behavior.Toggle) engine.Handle(new Signal("dial.north", SignalKind.Release));
+        engine.Handle(new Signal("dial.north", behavior == Behavior.Toggle ? SignalKind.Press : SignalKind.Release));
+        output.FailRelease = false;
+
+        engine.Stop();
+
+        Assert.Equal(new[] { "press A", "release A" }, output.Calls);
+    }
+
+    [Theory]
+    [InlineData(Behavior.Hold)]
+    [InlineData(Behavior.Toggle)]
+    public void A_key_whose_press_fails_can_be_pressed_again(Behavior behavior)
+    {
+        var (engine, output) = SetupFailing(behavior);
+        output.FailPress = true;
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        engine.Handle(new Signal("dial.north", SignalKind.Release));
+        output.FailPress = false;
+
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+
+        Assert.Equal(new[] { "press A" }, output.Calls);
+    }
+
     private sealed class FailingOutput(string id) : IOutputModule
     {
         public bool FailRelease { get; init; }
