@@ -319,7 +319,11 @@ public sealed class Engine
     {
         tap.Timer?.Dispose();
         var step = ++tap.Step;
-        tap.Timer = _time.CreateTimer(_ => NextTapStep(key, tap, step), null, after, Timeout.InfiniteTimeSpan);
+        var timer = _time.CreateTimer(_ => NextTapStep(key, tap, step), null, after, Timeout.InfiniteTimeSpan);
+        // A clock can fire a zero-length timer inside CreateTimer, and that step may already have moved on (set a newer
+        // timer, or none after a failed release): only keep this one if it's still the current step.
+        if (tap.Step == step) tap.Timer = timer;
+        else timer.Dispose();
     }
 
     private void NextTapStep((string Output, string Control) key, TapState tap, int step)
@@ -341,6 +345,7 @@ public sealed class Engine
                     // Still down: kept, with no timer, so Stop, a layout switch or the next tap lets go again.
                     tap.Timer?.Dispose();
                     tap.Timer = null;
+                    tap.Step++; // no step is current now (see ScheduleTapStep)
                     tap.Queued = 0;
                     return;
                 }

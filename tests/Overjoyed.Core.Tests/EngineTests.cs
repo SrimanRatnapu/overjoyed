@@ -664,6 +664,23 @@ public class EngineTests
         Assert.Equal(new[] { "press A", "release A", "press A", "release A" }, output.Calls);
     }
 
+    [Fact]
+    public void With_no_tap_time_a_tap_whose_release_fails_is_still_let_go_by_the_next_tap()
+    {
+        var output = new SometimesFailingOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock) { TapTime = TimeSpan.Zero };
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "dial.north", Output = "fake", Control = "A", Behavior = Behavior.Tap } } });
+        engine.Start();
+        output.FailRelease = true;
+        Tap(engine); // the fake clock fires the zero-length release timer inside CreateTimer: it fails
+        output.FailRelease = false;
+
+        Tap(engine);
+        Tap(engine);
+
+        Assert.Equal("release A", output.Calls[^1]);
+    }
+
     [Theory]
     [InlineData(Behavior.Hold)]
     [InlineData(Behavior.Toggle)]
