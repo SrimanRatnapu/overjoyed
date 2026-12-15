@@ -46,32 +46,82 @@ public partial class App : Application
         base.OnStartup(e);
 
         // A last safety net. Overjoyed is often someone's only way to play: an unexpected error is reported (with
-        // everything let go, by stopping) instead of closing the app in the middle of a game.
+        // everything let go, by stopping) instead of closing the app in the middle of a game. Before the main window
+        // is up there's nothing to report it in, or to keep running: say what happened and close.
         DispatcherUnhandledException += (_, args) =>
         {
             args.Handled = true;
-            if (MainWindow is MainWindow main) main.ReportUnexpectedError(args.Exception);
+            if (MainWindow is MainWindow { IsLoaded: true } main) main.ReportUnexpectedError(args.Exception);
+            else FailToStart(args.Exception);
         };
 
-        _onlyCopy = new Mutex(initiallyOwned: true, @"Local\Overjoyed.App", out var firstCopy);
+        // One copy at a time: two would fight over the same keys and the same virtual pad. A second copy brings the
+        // first one's window forward (it's often hidden behind a game) and closes.
+        _onlyCopy = new Mutex(initiallyOwned: true, $@"Local\{InstanceName}", out var firstCopy);
         if (!firstCopy)
         {
-            MessageBox.Show("Overjoyed is already open. Use the window that's already there (it may be behind others).",
-                "Overjoyed", MessageBoxButton.OK, MessageBoxImage.Information);
+            try
+            {
+                using var showFirst = EventWaitHandle.OpenExisting($@"Local\{InstanceName}.Show");
+                showFirst.Set();
+            }
+            catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException)
+            {
+                MessageBox.Show("Overjoyed is already open. Use the window that's already there (it may be behind others).",
+                    "Overjoyed", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
             Shutdown();
             return;
         }
+        _showRequests = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{InstanceName}.Show");
+        _showWait = ThreadPool.RegisterWaitForSingleObject(_showRequests,
+            (_, _) => Dispatcher.InvokeAsync(BringForward), null, Timeout.Infinite, executeOnlyOnce: false);
 
-        // Respect Windows' own high contrast setting from the start.
-        if (SystemParameters.HighContrast)
-            ApplyTheme("HighContrast");
+        try
+        {
+            // Respect Windows' own high contrast setting from the start.
+            if (SystemParameters.HighContrast)
+                ApplyTheme("HighContrast");
 
-        MainWindow = new MainWindow();
-        MainWindow.Show();
+            MainWindow = new MainWindow();
+            MainWindow.Show();
+        }
+        catch (Exception ex)
+        {
+            FailToStart(ex);
+        }
+    }
+
+    // Unique, so another program can't hold the name and stop Overjoyed from starting.
+    private const string InstanceName = "Overjoyed.App.6f1d2c3e-8b4a-4e57-9d0c-5a7f2b1e9c84";
+    private EventWaitHandle? _showRequests;
+    private RegisteredWaitHandle? _showWait;
+
+    private void BringForward()
+    {
+        if (MainWindow is not { IsLoaded: true } window) return;
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Show();
+        window.Activate();
+    }
+
+    private void FailToStart(Exception ex)
+    {
+        try
+        {
+            MessageBox.Show($"Overjoyed couldn't start: {ex.Message}\n\nTry opening it again. If this keeps happening, " +
+                "please send this message to the people who made Overjoyed.", "Overjoyed", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            Shutdown(1);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _showWait?.Unregister(null);
+        _showRequests?.Dispose();
         if (_onlyCopy is not null)
         {
             try { _onlyCopy.ReleaseMutex(); } catch (ApplicationException) { /* not ours (the second copy) */ }

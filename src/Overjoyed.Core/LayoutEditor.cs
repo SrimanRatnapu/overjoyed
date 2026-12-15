@@ -304,6 +304,49 @@ public sealed class LayoutEditorOptions
             : $"{binding.Trigger} → {binding.Output} {binding.Control}, {binding.Behavior}";
 }
 
+/// <summary>Things worth a word in the editor that aren't mistakes: the layout still saves.</summary>
+public static class LayoutNotes
+{
+    private static readonly string[] Modifiers = ["Ctrl", "Alt", "Shift"];
+
+    // Programs that are almost always in front for reasons other than a game.
+    private static readonly string[] NotGames = ["explorer", "chrome", "msedge", "firefox", "ApplicationFrameHost", "Overjoyed.App", "Overjoyed"];
+
+    /// <summary>
+    /// A note when one trigger presses a modifier and another key together (e.g. Alt and F4): Windows reads that as a
+    /// shortcut, which can close or leave the game. Null when there's nothing to say.
+    /// </summary>
+    public static string? Chord(IEnumerable<Binding> bindings, string trigger)
+    {
+        var keys = bindings
+            .Where(b => b.Output.Equals("keyboard", StringComparison.OrdinalIgnoreCase)
+                        && b.Trigger.Equals(trigger, StringComparison.OrdinalIgnoreCase))
+            .Select(b => b.Control)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var modifiers = keys.Where(k => Modifiers.Contains(k, StringComparer.OrdinalIgnoreCase)).ToList();
+        var others = keys.Except(modifiers, StringComparer.OrdinalIgnoreCase).ToList();
+        if (modifiers.Count == 0 || others.Count == 0) return null;
+
+        bool Has(string key) => keys.Contains(key, StringComparer.OrdinalIgnoreCase);
+        var danger = Has("Alt") && Has("F4") ? " Alt and F4 together close the game."
+            : Has("Alt") && Has("Tab") ? " Alt and Tab together switch away from the game."
+            : Has("Ctrl") && Has("Escape") ? " Ctrl and Escape together open the Start menu."
+            : "";
+        return $"Note: {trigger} presses {string.Join(" and ", keys)} together, which Windows may read as a shortcut.{danger}";
+    }
+
+    /// <summary>A note for programs in Games that aren't games (a browser, File Explorer): auto-switch would pick
+    /// this layout whenever they're in front. Null when there's nothing to say.</summary>
+    public static string? NotAGame(IEnumerable<string> games)
+    {
+        var listed = games.Where(g => NotGames.Any(n => GameNames.Same(g, n))).ToList();
+        if (listed.Count == 0) return null;
+        return $"Note: {string.Join(", ", listed)} {(listed.Count == 1 ? "isn't a game" : "aren't games")}: auto-switch will " +
+               "use this layout whenever " + (listed.Count == 1 ? "it's" : "one of them is") + " in front.";
+    }
+}
+
 public static class LayoutNames
 {
     /// <summary>wanted if no layout has that name yet (ignoring letter case), otherwise "wanted 2", "wanted 3"...</summary>

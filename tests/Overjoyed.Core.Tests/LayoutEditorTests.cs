@@ -466,3 +466,45 @@ public class LayoutNamesTests
         Assert.Equal(scale, back);
     }
 }
+
+public class LayoutNotesTests
+{
+    private static Binding Key(string trigger, string key) =>
+        new() { Trigger = trigger, Output = "keyboard", Control = key, Behavior = Behavior.Hold };
+
+    [Fact]
+    public void Alt_and_F4_on_one_trigger_get_a_strong_note()
+    {
+        var note = LayoutNotes.Chord(new[] { Key("dial.north", "Alt"), Key("dial.north", "F4"), Key("dial.east", "W") }, "DIAL.NORTH");
+
+        Assert.Equal("Note: DIAL.NORTH presses Alt and F4 together, which Windows may read as a shortcut. Alt and F4 together close the game.", note);
+    }
+
+    [Fact]
+    public void A_modifier_with_another_key_gets_a_plain_note()
+    {
+        Assert.EndsWith("may read as a shortcut.", LayoutNotes.Chord(new[] { Key("t", "shift"), Key("t", "W") }, "t"));
+        Assert.Contains("switch away", LayoutNotes.Chord(new[] { Key("t", "Alt"), Key("t", "Tab") }, "t"));
+        Assert.Contains("Start menu", LayoutNotes.Chord(new[] { Key("t", "Ctrl"), Key("t", "Escape") }, "t"));
+    }
+
+    [Fact]
+    public void Nothing_to_say_without_a_modifier_and_another_key_on_the_same_trigger()
+    {
+        Assert.Null(LayoutNotes.Chord(new[] { Key("t", "W"), Key("t", "A") }, "t"));
+        Assert.Null(LayoutNotes.Chord(new[] { Key("t", "Shift"), Key("t", "SHIFT") }, "t"));
+        Assert.Null(LayoutNotes.Chord(new[] { Key("t", "Shift"), Key("u", "W") }, "t"));
+        Assert.Null(LayoutNotes.Chord(new[] { Key("t", "Shift"), new Binding { Trigger = "t", Output = "mouse", Control = "Left" } }, "t"));
+    }
+
+    [Fact]
+    public void Browsers_and_explorer_in_games_get_a_note()
+    {
+        Assert.Equal("Note: Chrome.exe isn't a game: auto-switch will use this layout whenever it's in front.",
+            LayoutNotes.NotAGame(new[] { "ShotgunKing", "Chrome.exe" }));
+        Assert.Equal("Note: explorer, msedge aren't games: auto-switch will use this layout whenever one of them is in front.",
+            LayoutNotes.NotAGame(new[] { "explorer", "msedge" }));
+        Assert.Null(LayoutNotes.NotAGame(new[] { "ShotgunKing", "notepad" }));
+    }
+}
+
