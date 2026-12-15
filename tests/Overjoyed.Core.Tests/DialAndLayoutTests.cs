@@ -167,4 +167,11 @@ public class LayoutTests
         Assert.Empty(result.Problems);
         Assert.NotEmpty(result.Layouts);
     }
+
+    [Fact]
+    public void A_position_that_isnt_a_number_is_in_no_slice()
+    {
+        Assert.Null(DialMath.SliceAt(double.NaN, 0, 40, 4));
+        Assert.Null(DialMath.SliceAt(0, double.NaN, 40, 4));
+    }
 }

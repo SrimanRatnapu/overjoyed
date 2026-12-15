@@ -306,7 +306,9 @@ public sealed class LayoutStore
     private const int MaxFileNameStem = 60;
     private static readonly HashSet<string> WindowsDeviceNames = new(
         new[] { "con", "prn", "aux", "nul" }
-            .Concat(Enumerable.Range(1, 9).SelectMany(n => new[] { $"com{n}", $"lpt{n}" })),
+            // COM0-9 and LPT0-9, and the superscript ¹ ² ³, which Windows also treats as digits here.
+            .Concat(new[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "¹", "²", "³" }
+                .SelectMany(n => new[] { $"com{n}", $"lpt{n}" })),
         StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

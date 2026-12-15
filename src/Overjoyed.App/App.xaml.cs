@@ -37,6 +37,14 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // A last safety net. Overjoyed is often someone's only way to play: an unexpected error is reported (with
+        // everything let go, by stopping) instead of closing the app in the middle of a game.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            if (MainWindow is MainWindow main) main.ReportUnexpectedError(args.Exception);
+        };
+
         _onlyCopy = new Mutex(initiallyOwned: true, @"Local\Overjoyed.App", out var firstCopy);
         if (!firstCopy)
         {

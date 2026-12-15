@@ -206,6 +206,20 @@ public sealed class SettingsStore
     public static string ToJson(AppSettings settings) => JsonSerializer.Serialize(settings, JsonOptions);
 
     /// <summary>Parse and normalize. Throws JsonException if it isn't a settings object.</summary>
-    public static AppSettings Parse(string json) =>
-        (JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings()).Normalize();
+    public static AppSettings Parse(string json)
+    {
+        var settings = (JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings()).Normalize();
+
+        // Unknown settings are kept to be saved again, but one that can't be written back (e.g. half an emoji, from
+        // a hand edit) would make every save fail: drop just that one.
+        if (settings.Unknown is { } unknown)
+        {
+            foreach (var key in unknown.Keys.ToList())
+            {
+                try { JsonSerializer.Serialize(new Dictionary<string, JsonElement> { [key] = unknown[key] }); }
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException) { unknown.Remove(key); }
+            }
+        }
+        return settings;
+    }
 }

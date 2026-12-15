@@ -177,4 +177,12 @@ public class AutoSwitcherTests
 
         Assert.Equal(AutoSwitchAction.Keep, decision.Action);
     }
+
+    [Fact]
+    public void A_games_entry_with_exe_twice_matches_that_program()
+    {
+        var layout = new Layout { Name = "Odd", Games = { "Setup.exe.exe" } };
+        Assert.True(GameNames.Lists(layout, "Setup.exe.exe")); // used to normalise the name twice and never match
+        Assert.False(GameNames.Lists(layout, "Other"));
+    }
 }

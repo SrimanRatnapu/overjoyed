@@ -96,6 +96,7 @@ public static class GameNames
     public static bool Lists(Layout layout, string? processName)
     {
         var name = Normalize(processName);
-        return name.Length > 0 && layout.Games.Any(g => Same(g, name));
+        // name is already normalised: normalising it again would turn "Setup.exe" (from "Setup.exe.exe") into "Setup".
+        return name.Length > 0 && layout.Games.Any(g => string.Equals(Normalize(g), name, StringComparison.OrdinalIgnoreCase));
     }
 }

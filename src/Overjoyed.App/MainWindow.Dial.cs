@@ -120,7 +120,7 @@ public partial class MainWindow
             _settingsChanged = false;
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
         {
             SetStatus($"Could not save the settings to {_settingsStore.Path}: {ex.Message}");
             return false;

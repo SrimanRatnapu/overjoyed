@@ -398,6 +398,44 @@ public class EngineTests
         Assert.DoesNotContain("press A", output.Calls);
     }
 
+    [Fact]
+    public void A_stick_whose_centring_failed_is_centred_again_by_a_layout_switch()
+    {
+        var output = new CentreFailsOnce();
+        var engine = new Engine(Array.Empty<IInputModule>(), new IOutputModule[] { output }, time: _clock);
+        engine.UseLayout(new Layout { Bindings = { new Binding { Trigger = "pad.stick", Output = "pad", Control = "LeftStick" } } });
+        engine.Start();
+
+        engine.Handle(new Signal("pad.stick", SignalKind.Move, 1, 0));
+        engine.Handle(new Signal("pad.stick", SignalKind.Move, 0, 0)); // throws this once
+        engine.UseLayout(Layout.Empty);
+
+        Assert.Equal(new[] { "move 1 0", "move 0 0 (failed)", "move 0 0" }, output.Calls);
+    }
+
+    private sealed class CentreFailsOnce : IOutputModule
+    {
+        private bool _failed;
+        public List<string> Calls { get; } = new();
+        public string Id => "pad";
+        public string DisplayName => "Pad";
+        public IReadOnlyList<string> Controls => Array.Empty<string>();
+        public void Start() { }
+        public void Stop() { }
+        public void Press(string control) { }
+        public void Release(string control) { }
+        public void Move(string control, float x, float y)
+        {
+            if (x == 0 && y == 0 && !_failed)
+            {
+                _failed = true;
+                Calls.Add("move 0 0 (failed)");
+                throw new InvalidOperationException("pad busy");
+            }
+            Calls.Add(FormattableString.Invariant($"move {x} {y}"));
+        }
+    }
+
     private sealed class BrokenInput : IInputModule
     {
         public string Id => "broken";

@@ -86,6 +86,14 @@ public partial class MainWindow : Window
         SetStatus("Stopped.");
     }
 
+    /// <summary>Called by App for an error nothing else caught: stop (letting go of everything) and say what happened.</summary>
+    public void ReportUnexpectedError(Exception error)
+    {
+        try { if (_engine is not null) StopEngine(); }
+        catch (Exception) { /* already in trouble: at least say so below */ }
+        SetStatus($"Something went wrong, so Overjoyed stopped: {error.Message} Press Start to go on.");
+    }
+
     private void TestOutputs_Click(object sender, RoutedEventArgs e)
     {
         if (_engine is not null) return;

@@ -256,4 +256,16 @@ public sealed class SettingsTests : IDisposable
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public void An_unknown_setting_that_cant_be_written_back_is_dropped_so_saving_still_works()
+    {
+        var settings = SettingsStore.Parse("{ \"dialSize\": 300, \"futureThing\": \"\\ud800\", \"keepMe\": 1 }");
+
+        var json = SettingsStore.ToJson(settings); // threw before: half an emoji can't be written
+
+        Assert.Equal(300, settings.DialSize);
+        Assert.DoesNotContain("futureThing", json);
+        Assert.Contains("keepMe", json);
+    }
 }

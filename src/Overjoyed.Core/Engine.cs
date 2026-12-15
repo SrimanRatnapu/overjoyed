@@ -229,9 +229,18 @@ public sealed class Engine
         {
             case SignalKind.Move:
                 float x = signal.X * binding.Scale, y = signal.Y * binding.Scale;
-                if (x == 0 && y == 0) _moved.Remove(key);
-                else _moved.Add(key);
-                output.Move(binding.Control, x, y);
+                // Remember a push before sending it, and forget it only once centring worked: if a centring Move
+                // throws, the stick may still be pushed, and Stop or a layout switch must centre it again.
+                if (x == 0 && y == 0)
+                {
+                    output.Move(binding.Control, x, y);
+                    _moved.Remove(key);
+                }
+                else
+                {
+                    _moved.Add(key);
+                    output.Move(binding.Control, x, y);
+                }
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Hold:

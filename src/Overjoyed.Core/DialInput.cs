@@ -356,7 +356,7 @@ public static class DialMath
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(sliceCount, 1);
 
-        if (Math.Sqrt(dx * dx + dy * dy) < deadZoneRadius)
+        if (double.IsNaN(dx) || double.IsNaN(dy) || !(Math.Sqrt(dx * dx + dy * dy) >= deadZoneRadius))
             return null;
 
         double degrees = Math.Atan2(dx, -dy) * 180 / Math.PI; // 0 = up, 90 = right

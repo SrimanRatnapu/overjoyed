@@ -378,4 +378,12 @@ public sealed class LayoutStoreTests : IDisposable
 
         Assert.Equal(new string('x', 59) + ".json", fileName);
     }
+
+    [Theory]
+    [InlineData("COM²", "layout-com².json")]
+    [InlineData("lpt¹", "layout-lpt¹.json")]
+    [InlineData("COM0", "layout-com0.json")]
+    [InlineData("com³.v2", "layout-com³.v2.json")]
+    public void Superscript_and_zero_device_names_are_avoided_too(string name, string expected) =>
+        Assert.Equal(expected, LayoutStore.FileNameFor(name));
 }
