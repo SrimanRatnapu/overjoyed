@@ -35,6 +35,7 @@ public partial class MainWindow
         var editor = new LayoutEditorWindow(this, TextSize, _store, AppModules.CreateInputs(_dial), selected);
         editor.ShowDialog();
 
-        if (!LoadLayouts(editor.NameToSelect)) SetStatus("Stopped."); // clears an old "could not read" message
+        // Clears an old "could not read" message; when there was none, there's nothing new to say.
+        if (!LoadLayouts(editor.NameToSelect) && Status.Text != "Stopped.") SetStatus("Stopped.");
     }
 }

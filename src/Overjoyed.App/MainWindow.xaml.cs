@@ -133,7 +133,8 @@ public partial class MainWindow : Window
     {
         if (_pendingStatus is not { } message) return;
         _pendingStatus = null;
-        if (message == Status.Text) return; // e.g. "Stopped." again after the editor closes: nothing new to say
+        // Announced even when it's the same text again (an arrow at the screen edge, Start twice without a layout): the
+        // user needs to hear the key was received.
         WindowHelpers.Announce(Status, message);
     }
 }

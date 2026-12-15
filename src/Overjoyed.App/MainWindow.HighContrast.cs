@@ -46,11 +46,21 @@ public partial class MainWindow
             var on = SystemParameters.HighContrast;
             var theme = on ? "HighContrast" : _settings.KnownTheme ?? "Dark";
             var item = ThemePicker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, theme));
-            if (item is null || ReferenceEquals(ThemePicker.SelectedItem, item)) return;
+            if (item is null) return;
 
-            _followingWindowsTheme = true;
-            try { ThemePicker.SelectedItem = item; } // applies the theme (ThemePicker_SelectionChanged)
-            finally { _followingWindowsTheme = false; }
+            if (ReferenceEquals(ThemePicker.SelectedItem, item))
+            {
+                // Already picked, but "High contrast" means different colours with Windows' high contrast on (the
+                // user's own) and off (the app's): apply it again.
+                App.ApplyTheme(theme);
+                _overlay?.Redraw();
+            }
+            else
+            {
+                _followingWindowsTheme = true;
+                try { ThemePicker.SelectedItem = item; } // applies the theme (ThemePicker_SelectionChanged)
+                finally { _followingWindowsTheme = false; }
+            }
 
             SetStatus(on ? "Windows high contrast is on: using the High contrast theme."
                          : $"Windows high contrast is off: back to the {item.Content} theme.");

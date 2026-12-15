@@ -57,7 +57,15 @@ public partial class App : Application
 
         // One copy at a time: two would fight over the same keys and the same virtual pad. A second copy brings the
         // first one's window forward (it's often hidden behind a game) and closes.
-        _onlyCopy = new Mutex(initiallyOwned: true, $@"Local\{InstanceName}", out var firstCopy);
+        bool firstCopy;
+        try
+        {
+            _onlyCopy = new Mutex(initiallyOwned: true, $@"Local\{InstanceName}", out firstCopy);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            firstCopy = false; // a copy running as administrator holds it, and won't let this one in
+        }
         if (!firstCopy)
         {
             try
