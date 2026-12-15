@@ -38,23 +38,27 @@ buttons when you stop or switch layouts, so nothing gets stuck.
 
 ## Getting started (Windows)
 
-1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Visual Studio 2022/2026 with the
-   **.NET desktop development** workload (or VS Code + C# Dev Kit).
-2. Install the **ViGEmBus** driver (needed for the virtual Xbox controller):
-   https://github.com/nefarius/ViGEmBus/releases. The app still runs without it; only Xbox output is disabled.
-3. Build and test:
+1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Visual Studio 2026 with the
+   **.NET desktop development** workload (Visual Studio 2022 can't build .NET 10 projects), or VS Code + C# Dev Kit.
+2. Install the **ViGEmBus** driver (needed for the virtual Xbox controller): the latest installer (1.22.0) from
+   https://github.com/nefarius/ViGEmBus/releases, then restart. The app still runs without it; only Xbox output is
+   disabled.
+3. Optional, for testing with a real gamepad and a game: **HidHide** (https://github.com/nefarius/HidHide/releases)
+   hides the physical pad from the game, so the game only sees Overjoyed's virtual pad. Without it the game reads
+   both, and one press can count twice.
+4. Build and test:
    ```
    dotnet build Overjoyed.slnx
    dotnet test Overjoyed.slnx
    ```
-4. Run `src/Overjoyed.App` (in Visual Studio, set Overjoyed.App as the startup project, then F5). Pick **Keyboard test (Notepad)**, press Start,
+5. Run `src/Overjoyed.App` (in Visual Studio, set Overjoyed.App as the startup project, then F5). Pick **Keyboard test (Notepad)**, press Start,
    open Notepad, and hover the dial in the bottom-right corner. You should see W/D/S/A typed.
-5. To check each output by hand, press **Test outputs…** and follow [docs/OUTPUT_CHECKLIST.md](docs/OUTPUT_CHECKLIST.md).
-6. To change the dial, use the **Dial** section of the main window: *Dial size*, *Move dial* (then the arrow keys
+6. To check each output by hand, press **Test outputs…** and follow [docs/OUTPUT_CHECKLIST.md](docs/OUTPUT_CHECKLIST.md).
+7. To change the dial, use the **Dial** section of the main window: *Dial size*, *Move dial* (then the arrow keys
    move it, or drag it with the mouse; Esc to finish) and *Dwell time* (a slice only presses after the pointer has
    stayed on it that long). These, the theme, the text size and "Switch layouts automatically" are saved in
    `%AppData%\Overjoyed\settings.json`.
-7. To make or change a layout without editing JSON, press **Edit layouts…** (Alt+E, only while stopped).
+8. To make or change a layout without editing JSON, press **Edit layouts…** (Alt+E, only while stopped).
 
 **On Mac/Linux** the whole solution builds and the tests run too (`dotnet build Overjoyed.slnx`,
 `dotnet test Overjoyed.slnx`). The app itself only runs on Windows, and the few tests that load the ViGEm library
@@ -75,8 +79,9 @@ show as skipped.
 ## Known limits
 
 - **Games running as administrator** ignore Overjoyed's keyboard and mouse output (Windows blocks input from a
-  normal program into an elevated one), and Windows doesn't say so. Run Overjoyed as administrator too, or use the
-  virtual Xbox controller, which isn't affected.
+  normal program into an elevated one), and Windows doesn't say so. Prefer the virtual Xbox controller, which isn't
+  affected. Running Overjoyed as administrator also works, but then any program you run can trick it into writing
+  files where only administrators should (through a link in its settings folder), so only do it when you need to.
 - **Mouse clicks from the dial** land on the dial: the pointer is on it when a slice presses. Bind mouse buttons to
   another input (e.g. the gamepad), or use a key the game also accepts. The layout editor warns about this.
 - **Store (UWP) apps** all show up as `ApplicationFrameHost` to auto-switch. Most games are normal Windows programs

@@ -154,12 +154,13 @@ Nothing here changes the interfaces in `Modules.cs`.
 
 **You**
 - [ ] Pick **Shotgun King**, press Start, then click into Notepad: the layout picker and status switch to
-      *Keyboard test (Notepad)* within half a second, with no clicks in Overjoyed. Hover the dial: W/D/S/A appear.
+      *Keyboard test (Notepad)* within half a second, with no clicks in Overjoyed. Hover the dial: w, d, s, a appear (lowercase).
 - [ ] Alt-tab to another program (Discord, a browser): the layout stays *Keyboard test (Notepad)*.
 - [ ] Click back into Overjoyed's window: the layout stays too.
 - [ ] Start with **Shotgun King** again, untick the checkbox with Alt+U, click into Notepad: the layout stays
       *Shotgun King*. Tick it again, click into Notepad: now it switches.
 - [ ] Narrator reads the checkbox name and state, and the status after a switch.
+- [ ] Finish with the checkbox ticked: the setting is saved, and the demo needs it on.
 - [ ] If Notepad doesn't switch, check its process name in Task Manager → Details (without `.exe`) and tell Claude.
 
 ---
@@ -241,7 +242,7 @@ Shotgun King layout uses all 4 for moving, so the dial alone can't shoot. Once t
   - Alt+E. Press New, name the layout, leave Games empty (the *Keyboard test* sample already lists notepad, and
     auto-switch would pick whichever comes first by name), and add 4 dial bindings with the form (Enter adds).
   - Save, close, restart the app, pick your layout, untick "Switch layouts automatically" (Alt+U), Start, and play it
-    in Notepad.
+    in Notepad. Tick it again afterwards (the setting is saved).
 - Change the *Keyboard test* sample and save it. Delete it in the editor: the original sample should come back.
 - Check that the files appear in `%AppData%\Overjoyed\layouts`, and that nothing in the app's folder changed.
 - Rename a layout and save: the old file is gone. Close with unsaved changes: you get Yes / No / Cancel.

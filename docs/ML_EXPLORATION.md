@@ -121,6 +121,11 @@ validates, so a wrong suggestion costs a review, not a broken game.
   *enums*, filled from the real modules at runtime (`LayoutEditorOptions`). The model can't invent a trigger. The
   reply is still parsed with `LayoutStore.Parse` (strict) and checked with `LayoutDraft.Check`, and any control that
   doesn't fit its output is shown as a problem in the editor.
+- **Treat the reply as untrusted.** The description can contain anything, including text copied from a web page
+  that tells the model what to do. So the schema leaves out `games` (the person types those, or auto-switch would
+  start using the layout by itself), makes `control` an enum too (all controls of all outputs), and caps `bindings`
+  with `maxItems` (say 40). Scale stays within `Binding.MaxScale`. Keys such as Alt and F4 on one trigger get the
+  editor's usual shortcut note, and nothing is saved or started without the person.
 - **Prompt:** the system prompt explains bindings, Hold/Tap/Toggle and the accessibility goals (fewer simultaneous
   presses, Toggle for long holds, the dial for directions). The user message is what they typed. Keep the system
   prompt and schema fixed, so prompt caching applies.
@@ -142,7 +147,8 @@ var reply = await client.Messages.Create(new MessageCreateParams
         Format = new JsonOutputFormat { Schema = LayoutSchema.Build(options) }, // enums from the real modules
     },
 });
-// The JSON text in the reply → LayoutStore.Parse → LayoutDraft → shown in the editor, unsaved.
+// If reply.StopReason is "refusal" or "max_tokens", there's no usable layout: say so and leave the editor as it was.
+// Otherwise the JSON text in the reply → LayoutStore.Parse → LayoutDraft → shown in the editor, unsaved.
 ```
 
 **Cost and time.** One suggestion is about 3,000 input and 1,000 output tokens, which is about **$0.03** at Opus 5.5
@@ -154,7 +160,9 @@ Narrator) and stays usable meanwhile. Cancel and network failures leave the edit
 - It's opt-in, and the window says what is sent and where.
 - Never put an API key in the repo or the app. For the demo, set the key up on the demo PC only (`ant auth login`,
   or `ANTHROPIC_API_KEY`). A shipped version would need a proper way for users or the Jett Foundation to supply a
-  key, such as a small server that holds it. Decide that before going beyond a demo.
+  key, such as a small server that holds it. Decide that before going beyond a demo. Such a server would spend the
+  key's money for anyone who can reach it, so it needs its own sign-in and a per-user rate limit, and it should only
+  pass on requests in this one shape (the fixed prompt and schema), not act as a general proxy.
 
 **Testing.**
 - The parsing and checking path is tested with saved example replies, no network needed.

@@ -6,7 +6,7 @@ namespace Overjoyed.Core;
 /// </summary>
 public static class LayoutValidator
 {
-    /// <summary>Human-readable problems, e.g. "Unknown trigger 'dial.nrth' (binding 1)". Empty = valid.</summary>
+    /// <summary>Human-readable problems, e.g. "Binding 1: unknown trigger 'dial.nrth'." Empty = valid.</summary>
     public static IReadOnlyList<string> Validate(Layout layout, IEnumerable<IInputModule> inputs, IEnumerable<IOutputModule> outputs) =>
         throw new NotImplementedException("Task B5");
 }

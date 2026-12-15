@@ -11,7 +11,8 @@
 
 **Person A** (around all break, ~15 h/week) owns the critical path. The demo must not depend on Person B.
 **Person B** (mostly on vacation, ~6 h total) gets self-contained tasks that are done in short sessions and
-don't block anyone. If a B task isn't on `main` by its deadline, A picks it up. That's planned for, not a failure.
+don't block anyone. The B tasks add up to about 9–10 h, more than that: B3, B4 and B5 come first, B2 falls back to A
+on Dec 30, and B6 is a stretch. If a B task isn't on `main` by its deadline, A picks it up. That's planned for, not a failure.
 
 ### Person A
 

@@ -113,6 +113,8 @@ This decides how the dial has to work in A3, so it's worth doing now rather than
    - [ ] Does the game **lock the mouse** inside its window, so the pointer can't reach the dial?
    - [ ] Does the game still have focus afterwards (keys you press still reach it)?
 4. Write down the game's process name: Task Manager → Details, the name without `.exe`. A5 needs it.
+5. Tick **Switch layouts automatically** again (Alt+U), and delete the empty layout: the setting is saved, and the
+   demo needs it on.
 
 If the game switches to mouse controls or locks the pointer, tell Claude before A3 starts. The dial may need to be
 driven differently, for example by a gamepad stick or by dwell without moving the game's pointer.
