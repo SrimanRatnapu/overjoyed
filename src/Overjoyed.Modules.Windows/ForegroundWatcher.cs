@@ -12,7 +12,7 @@ namespace Overjoyed.Modules.Windows;
 ///
 /// - Overjoyed's own windows are ignored (by process id), so focusing the settings window doesn't count.
 /// - A process it can't read (exited, access denied) is skipped, never crashed on.
-/// - ForegroundChanged is raised on a timer thread: hand it to the UI thread with Dispatcher.InvokeAsync.
+/// - ForegroundChanged is raised on a timer thread: hand it to the UI thread with Dispatcher.BeginInvoke.
 ///
 /// Which layout to use is decided by AutoSwitcher (Core); MainWindow connects the two.
 /// </summary>

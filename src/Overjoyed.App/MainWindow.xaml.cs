@@ -53,7 +53,7 @@ public partial class MainWindow : Window
         _engine.UseLayout(layout);
         _engine.Start();
         _engine.Log -= startProblems.Add;
-        _engine.Log += message => Dispatcher.InvokeAsync(() => SetStatus(message));
+        _engine.Log += message => Dispatcher.Post(() => SetStatus(message));
 
         ShowOverlay();
 
@@ -118,7 +118,7 @@ public partial class MainWindow : Window
     {
         var alreadyQueued = _pendingStatus is not null;
         _pendingStatus = message;
-        if (!alreadyQueued) Dispatcher.InvokeAsync(ShowPendingStatus, System.Windows.Threading.DispatcherPriority.Background);
+        if (!alreadyQueued) Dispatcher.Post(ShowPendingStatus, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     // Like SetStatus, but adds to a message that's still waiting instead of replacing it: e.g. a settings problem
@@ -135,6 +135,8 @@ public partial class MainWindow : Window
         _pendingStatus = null;
         // Announced even when it's the same text again (an arrow at the screen edge, Start twice without a layout): the
         // user needs to hear the key was received.
-        WindowHelpers.Announce(Status, message);
+        // Never throws: the safety net reports errors through here, so a failure would come straight back.
+        try { WindowHelpers.Announce(Status, message); }
+        catch (Exception) { Status.Text = message; }
     }
 }

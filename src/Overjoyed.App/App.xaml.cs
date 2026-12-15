@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Media;
@@ -21,17 +22,38 @@ public partial class App : Application
     // While Windows' high contrast is on, the colours of the user's own Windows high contrast theme (HC Black, White,
     // Desert, Aquatic...), not the app's fixed black and yellow: some people need a light background, and they chose
     // their colours for a reason. Same keys as Themes/*.xaml.
+    // Read from Windows each time (GetSysColor), not from WPF's SystemColors: WPF updates its copy only when its own
+    // hidden window gets the colour-change message, which can come after the high contrast change we react to.
     private static ResourceDictionary WindowsHighContrastTheme() => new()
     {
-        ["WindowBackgroundBrush"] = Frozen(SystemColors.WindowColor),
-        ["TextBrush"] = Frozen(SystemColors.WindowTextColor),
-        ["ControlBackgroundBrush"] = Frozen(SystemColors.ControlColor),
-        ["ControlBorderBrush"] = Frozen(SystemColors.ControlTextColor),
-        ["AccentBrush"] = Frozen(SystemColors.HighlightColor),
-        ["FocusBrush"] = Frozen(SystemColors.HotTrackColor),
-        ["OverlayFillBrush"] = Frozen(SystemColors.WindowColor),
-        ["OverlayStrokeBrush"] = Frozen(SystemColors.WindowTextColor),
+        ["WindowBackgroundBrush"] = Frozen(SysColor(ColorWindow)),
+        ["TextBrush"] = Frozen(SysColor(ColorWindowText)),
+        ["ControlBackgroundBrush"] = Frozen(SysColor(ColorButtonFace)),
+        ["ControlBorderBrush"] = Frozen(SysColor(ColorButtonText)),
+        ["AccentBrush"] = Frozen(SysColor(ColorHighlight)),
+        ["FocusBrush"] = Frozen(SysColor(ColorHotLight)),
+        ["OverlayFillBrush"] = Frozen(SysColor(ColorWindow)),
+        ["OverlayStrokeBrush"] = Frozen(SysColor(ColorWindowText)),
     };
+
+    private const int ColorWindow = 5, ColorWindowText = 8, ColorHighlight = 13, ColorButtonFace = 15,
+        ColorButtonText = 18, ColorHotLight = 26;
+
+    // GetSysColor gives 0x00BBGGRR.
+    private static Color SysColor(int index)
+    {
+        uint bgr = GetSysColor(index);
+        return Color.FromRgb((byte)bgr, (byte)(bgr >> 8), (byte)(bgr >> 16));
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetSysColor(int index);
+
+    private const int AnyProcess = -1; // ASFW_ANY
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AllowSetForegroundWindow(int processId);
 
     // Frozen: shared by every window and redrawn often, and never changed (the theme is rebuilt instead).
     private static SolidColorBrush Frozen(Color colour)
@@ -71,6 +93,9 @@ public partial class App : Application
             try
             {
                 using var showFirst = EventWaitHandle.OpenExisting($@"Local\{InstanceName}.Show");
+                // Windows only lets the program in front hand the foreground on. This copy was just started (so it
+                // is in front): let the first copy take it, or its window only flashes on the taskbar.
+                AllowSetForegroundWindow(AnyProcess);
                 showFirst.Set();
             }
             catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException)
@@ -83,7 +108,7 @@ public partial class App : Application
         }
         _showRequests = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{InstanceName}.Show");
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showRequests,
-            (_, _) => Dispatcher.InvokeAsync(BringForward), null, Timeout.Infinite, executeOnlyOnce: false);
+            (_, _) => Dispatcher.Post(BringForward), null, Timeout.Infinite, executeOnlyOnce: false);
 
         try
         {

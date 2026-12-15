@@ -9,7 +9,7 @@ namespace Overjoyed.App;
 /// Auto-switch per game (task A4). While the engine runs and "Switch layouts automatically" is ticked,
 /// ForegroundWatcher reports the program in front, AutoSwitcher (Core) decides, and a switch here changes the engine's
 /// layout, moves the layout picker to it and says why in the status line.
-/// Everything in this file runs on the UI thread; the watcher's events are handed over with Dispatcher.InvokeAsync.
+/// Everything in this file runs on the UI thread; the watcher's events are handed over with Dispatcher.Post.
 /// </summary>
 public partial class MainWindow
 {
@@ -29,9 +29,9 @@ public partial class MainWindow
         if (_watcher is not null) return;
 
         var watcher = new ForegroundWatcher();
-        // InvokeAsync, never Invoke: the watcher raises this while holding its lock, and Stop (on this thread) waits
+        // Post, never Invoke: the watcher raises this while holding its lock, and Stop (on this thread) waits
         // for that lock.
-        watcher.ForegroundChanged += name => Dispatcher.InvokeAsync(() => OnForegroundChanged(watcher, name));
+        watcher.ForegroundChanged += name => Dispatcher.Post(() => OnForegroundChanged(watcher, name));
         _watcher = watcher;
         watcher.Start();
     }
@@ -62,10 +62,10 @@ public partial class MainWindow
         }
         LayoutPicker.SelectedItem = decision.Layout; // disabled while running, but shows what's active
 
-        // UseLayout's own "Layout: ..." message reaches SetStatus through Dispatcher.InvokeAsync (see StartEngine).
+        // UseLayout's own "Layout: ..." message reaches SetStatus through Dispatcher.Post (see StartEngine).
         // Queue ours after it: SetStatus shows and announces only the last of messages that come together, so the
         // status line, and Narrator, say once why it switched.
-        Dispatcher.InvokeAsync(() =>
+        Dispatcher.Post(() =>
         {
             if (ReferenceEquals(_engine, engine)) SetStatus(decision.Message);
         });

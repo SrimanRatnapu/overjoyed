@@ -84,6 +84,10 @@ show as skipped.
   files where only administrators should (through a link in its settings folder), so only do it when you need to.
 - **Mouse clicks from the dial** land on the dial: the pointer is on it when a slice presses. Bind mouse buttons to
   another input (e.g. the gamepad), or use a key the game also accepts. The layout editor warns about this.
+- **Two monitors with different scaling:** on the one that isn't the main display, Windows stretches the app and the
+  dial, so text looks blurry. Keep the dial on the main display for now.
+- **Start can pause for a moment** while the virtual Xbox controller connects (longer the very first time, while
+  Windows installs it), and Windows may play its "device connected" sound each time.
 - **Store (UWP) apps** all show up as `ApplicationFrameHost` to auto-switch. Most games are normal Windows programs
   and aren't affected.
 

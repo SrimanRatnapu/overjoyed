@@ -11,6 +11,14 @@ namespace Overjoyed.App;
 internal static class WindowHelpers
 {
     /// <summary>
+    /// Run on the dispatcher's thread later, without waiting. Use this, not InvokeAsync: an exception in an
+    /// InvokeAsync operation is stored in its (ignored) task and lost, while one here reaches the app's safety net
+    /// (App.DispatcherUnhandledException), which reports it and lets everything go.
+    /// </summary>
+    public static void Post(this Dispatcher dispatcher, Action action, DispatcherPriority priority = DispatcherPriority.Normal) =>
+        dispatcher.BeginInvoke(priority, action);
+
+    /// <summary>
     /// Keep the focused control in view when content above it grows (a bigger text size, a longer list). WPF only
     /// scrolls a control into view when it gets focus, so otherwise it can slide out of sight while still focused.
     /// </summary>
@@ -18,7 +26,7 @@ internal static class WindowHelpers
         window.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, e) =>
         {
             if (e.ExtentHeightChange == 0) return; // only when content changed size, not when it was scrolled
-            window.Dispatcher.InvokeAsync(() =>
+            window.Dispatcher.Post(() =>
             {
                 if (Keyboard.FocusedElement is FrameworkElement focused && window.IsAncestorOf(focused))
                     focused.BringIntoView();

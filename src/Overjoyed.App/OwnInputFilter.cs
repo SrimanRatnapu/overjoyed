@@ -31,7 +31,7 @@ internal sealed class OwnInputFilter
             {
                 // Background priority runs after input that's already queued, so the last character is still ignored.
                 var generation = Volatile.Read(ref _sendingGeneration);
-                window.Dispatcher.InvokeAsync(() =>
+                window.Dispatcher.Post(() =>
                 {
                     if (Volatile.Read(ref _sendingGeneration) == generation) _sending = false;
                 }, DispatcherPriority.Background);

@@ -30,7 +30,7 @@ public partial class MainWindow
     private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
     {
         if (e.Category != Microsoft.Win32.UserPreferenceCategory.Color) return;
-        Dispatcher.InvokeAsync(() =>
+        Dispatcher.Post(() =>
         {
             if (!SystemParameters.HighContrast || ThemePicker.SelectedItem is not ComboBoxItem { Tag: "HighContrast" }) return;
             App.ApplyTheme("HighContrast");
@@ -41,7 +41,7 @@ public partial class MainWindow
     private void OnSystemParameterChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(SystemParameters.HighContrast)) return;
-        Dispatcher.InvokeAsync(() =>
+        Dispatcher.Post(() =>
         {
             var on = SystemParameters.HighContrast;
             var theme = on ? "HighContrast" : _settings.KnownTheme ?? "Dark";

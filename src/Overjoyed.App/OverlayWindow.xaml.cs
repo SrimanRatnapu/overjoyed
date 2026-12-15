@@ -149,7 +149,7 @@ public partial class OverlayWindow : Window
         if (!_closed) DragFinished?.Invoke();
     }
 
-    private void OnInputChanged() => Dispatcher.InvokeAsync(Refresh);
+    private void OnInputChanged() => Dispatcher.Post(Refresh);
 
     // Show what the dial is doing now. On the UI thread.
     private void Refresh()

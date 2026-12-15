@@ -27,7 +27,7 @@ public partial class OutputTesterWindow : Window
         WindowHelpers.FitOnScreen(this);
         SetBinding(FontSizeProperty, new System.Windows.Data.Binding(nameof(Slider.Value)) { Source = textSize });
 
-        _tester.Status += message => Dispatcher.InvokeAsync(() => SetStatus(message));
+        _tester.Status += message => Dispatcher.Post(() => SetStatus(message));
         // Ignore the keys and clicks the tester itself sends into this window, so they can't press Try it again or
         // close it. The user's own input always gets through, so Stop (Alt+P) and Esc work mid-try.
         OwnInputFilter.Attach(this, _tester);

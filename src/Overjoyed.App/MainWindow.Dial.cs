@@ -76,7 +76,7 @@ public partial class MainWindow
             MoveDial.IsChecked = false;
             e.Handled = true;
         };
-        _dial.DwellPressFailed += ex => Dispatcher.InvokeAsync(() => SetStatus($"The dial couldn't press: {ex.Message}"));
+        _dial.DwellPressFailed += ex => Dispatcher.Post(() => SetStatus($"The dial couldn't press: {ex.Message}"));
         SystemParameters.StaticPropertyChanged += OnScreenParameterChanged;
 
         _saveTimer.Tick += (_, _) => SaveSettings();
@@ -194,7 +194,7 @@ public partial class MainWindow
     // A monitor was plugged in or out, or the resolution changed: pull the dial back on screen. Raised on another
     // thread; Background priority lets WPF update SystemParameters first.
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
-        Dispatcher.InvokeAsync(PlaceOverlay, DispatcherPriority.Background);
+        Dispatcher.Post(PlaceOverlay, DispatcherPriority.Background);
 
     // The same, but raised once WPF itself has updated the screen sizes. Also covers the taskbar moving.
     private void OnScreenParameterChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -202,7 +202,7 @@ public partial class MainWindow
         if (e.PropertyName is nameof(SystemParameters.WorkArea) or nameof(SystemParameters.VirtualScreenWidth)
             or nameof(SystemParameters.VirtualScreenHeight) or nameof(SystemParameters.VirtualScreenLeft)
             or nameof(SystemParameters.VirtualScreenTop))
-            Dispatcher.InvokeAsync(PlaceOverlay);
+            Dispatcher.Post(PlaceOverlay);
     }
 
     private void ResizeDial(double size)

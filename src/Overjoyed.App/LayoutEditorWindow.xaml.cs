@@ -48,7 +48,7 @@ public partial class LayoutEditorWindow : Window
         _options = new LayoutEditorOptions(inputs, _outputs);
         NameToSelect = layoutName;
 
-        _tester.Status += message => Dispatcher.InvokeAsync(() => { if (!_asking) SetStatus(message); });
+        _tester.Status += message => Dispatcher.Post(() => { if (!_asking) SetStatus(message); });
         // Try it sends keys and clicks: they mustn't press this window's buttons (the user's own input still works).
         OwnInputFilter.Attach(this, _tester);
 
@@ -126,7 +126,7 @@ public partial class LayoutEditorWindow : Window
     {
         if (_quiet || LayoutPicker.SelectedItem is not StoredLayout target || target == _original) return;
         // Ask about unsaved changes after this event, not inside it: saving refills this list.
-        Dispatcher.InvokeAsync(() => SwitchTo(target));
+        Dispatcher.Post(() => SwitchTo(target));
     }
 
     private void SwitchTo(StoredLayout target)
