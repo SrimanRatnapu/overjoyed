@@ -23,15 +23,23 @@ public partial class App : Application
     // their colours for a reason. Same keys as Themes/*.xaml.
     private static ResourceDictionary WindowsHighContrastTheme() => new()
     {
-        ["WindowBackgroundBrush"] = new SolidColorBrush(SystemColors.WindowColor),
-        ["TextBrush"] = new SolidColorBrush(SystemColors.WindowTextColor),
-        ["ControlBackgroundBrush"] = new SolidColorBrush(SystemColors.ControlColor),
-        ["ControlBorderBrush"] = new SolidColorBrush(SystemColors.ControlTextColor),
-        ["AccentBrush"] = new SolidColorBrush(SystemColors.HighlightColor),
-        ["FocusBrush"] = new SolidColorBrush(SystemColors.HotTrackColor),
-        ["OverlayFillBrush"] = new SolidColorBrush(SystemColors.WindowColor),
-        ["OverlayStrokeBrush"] = new SolidColorBrush(SystemColors.WindowTextColor),
+        ["WindowBackgroundBrush"] = Frozen(SystemColors.WindowColor),
+        ["TextBrush"] = Frozen(SystemColors.WindowTextColor),
+        ["ControlBackgroundBrush"] = Frozen(SystemColors.ControlColor),
+        ["ControlBorderBrush"] = Frozen(SystemColors.ControlTextColor),
+        ["AccentBrush"] = Frozen(SystemColors.HighlightColor),
+        ["FocusBrush"] = Frozen(SystemColors.HotTrackColor),
+        ["OverlayFillBrush"] = Frozen(SystemColors.WindowColor),
+        ["OverlayStrokeBrush"] = Frozen(SystemColors.WindowTextColor),
     };
+
+    // Frozen: shared by every window and redrawn often, and never changed (the theme is rebuilt instead).
+    private static SolidColorBrush Frozen(Color colour)
+    {
+        var brush = new SolidColorBrush(colour);
+        brush.Freeze();
+        return brush;
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {

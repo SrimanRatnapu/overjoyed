@@ -164,7 +164,7 @@ public partial class OverlayWindow : Window
         }
 
         var dwell = _input.PendingDwell;
-        double progress = dwell?.ProgressAt(_input.Time.GetUtcNow()) ?? 0;
+        double progress = dwell?.Progress(_input.Time) ?? 0;
         Dial.Show(_input.CurrentSlice, dwell?.Slice, progress, moveMode: false);
 
         if (dwell is null) _dwellRedraw.Stop();
@@ -267,10 +267,11 @@ public sealed class DialView : FrameworkElement
         }
 
         double width = 360.0 / SliceCount;
+        var divider = new Pen(stroke, 2); // one for all the lines
         for (int i = 0; i < SliceCount; i++)
         {
             double angle = i * width - width / 2;
-            dc.DrawLine(new Pen(stroke, 2), At(centre, deadZone, angle), At(centre, radius, angle));
+            dc.DrawLine(divider, At(centre, deadZone, angle), At(centre, radius, angle));
         }
 
         dc.DrawEllipse(null, new Pen(stroke, 2) { DashStyle = DashStyles.Dash }, centre, deadZone, deadZone);

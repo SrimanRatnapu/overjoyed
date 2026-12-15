@@ -466,6 +466,26 @@ public class EngineTests
         Assert.Equal(1 + 1 + 2, output.Calls.Count(c => c == "press A")); // the first, its re-press, 2 queued
     }
 
+    [Fact]
+    public void Two_bindings_to_one_key_spelled_differently_share_its_state()
+    {
+        var output = new FakeOutput();
+        var engine = new Engine(Array.Empty<IInputModule>(), new[] { output }, time: _clock);
+        var layout = new Layout();
+        layout.Bindings.Add(new Binding { Trigger = "dial.north", Output = "fake", Control = "Space", Behavior = Behavior.Hold });
+        layout.Bindings.Add(new Binding { Trigger = "dial.east", Output = "FAKE", Control = "space", Behavior = Behavior.Hold });
+        engine.UseLayout(layout);
+        engine.Start();
+        output.Calls.Clear();
+
+        engine.Handle(new Signal("dial.north", SignalKind.Press));
+        engine.Handle(new Signal("dial.east", SignalKind.Press)); // already down: no second key-down
+        engine.Handle(new Signal("dial.east", SignalKind.Release));
+        engine.Handle(new Signal("dial.north", SignalKind.Release)); // already up
+
+        Assert.Equal(new[] { "press Space", "release space" }, output.Calls);
+    }
+
     private sealed class BrokenInput : IInputModule
     {
         public string Id => "broken";

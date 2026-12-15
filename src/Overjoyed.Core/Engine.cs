@@ -12,12 +12,13 @@ public sealed class Engine
     private readonly List<IProcessor> _processors;
 
     // Outputs currently held down, so we can always release them (no stuck keys!).
-    private readonly HashSet<(string Output, string Control)> _held = new();
+    // Ids ignore letter case everywhere (outputs, triggers, the editor), so "Space" and "space" are one key here too.
+    private readonly HashSet<(string Output, string Control)> _held = new(ControlKey.Comparer);
     // Sticks (and the like) currently pushed away from the centre, so a layout switch or Stop can centre them.
-    private readonly HashSet<(string Output, string Control)> _moved = new();
+    private readonly HashSet<(string Output, string Control)> _moved = new(ControlKey.Comparer);
     // Taps in progress: down and waiting for their release, or (after a quick second tap) up for TapGap before
     // pressing again. See TapTime.
-    private readonly Dictionary<(string Output, string Control), TapState> _taps = new();
+    private readonly Dictionary<(string Output, string Control), TapState> _taps = new(ControlKey.Comparer);
     // What the inputs are doing right now (after processors), whatever the layout: triggers pressed and not yet
     // released, and the last position of each stick that's away from the centre. A layout switch re-applies these
     // to the new layout, so a slice still held, or a stick still pushed, keeps working.
@@ -211,7 +212,7 @@ public sealed class Engine
                 // One output failing (e.g. the virtual pad's driver went away) mustn't skip the other bindings, or
                 // throw into the input's thread (the UI, or a dwell timer).
                 if (string.Equals(binding.Trigger, current.TriggerId, StringComparison.OrdinalIgnoreCase))
-                    Safely(() => Apply(binding, current), $"{binding.Output} {binding.Control}");
+                    ApplySafely(binding, current);
                 // A Log handler that (against the rules) stopped the engine or switched layout: the rest is stale.
                 if (!_running || !ReferenceEquals(_layout, layout)) break;
             }
@@ -364,7 +365,7 @@ public sealed class Engine
         foreach (var (key, tap) in taps)
         {
             tap.Timer?.Dispose();
-            if (tap.Down && !held.Contains(key)) held.Add(key);
+            if (tap.Down && !held.Contains(key, ControlKey.Comparer)) held.Add(key);
         }
         foreach (var (outputId, control) in held)
         {
@@ -375,6 +376,21 @@ public sealed class Engine
         {
             if (_outputs.TryGetValue(outputId, out var output))
                 Safely(() => output.Move(control, 0, 0), $"{outputId} {control}");
+        }
+    }
+
+    // Safely(() => Apply(binding, signal)) without the closure and message string it would make for every binding on
+    // every signal (a stick sends ~125 a second).
+    private void ApplySafely(Binding binding, Signal signal)
+    {
+        try
+        {
+            Apply(binding, signal);
+        }
+        catch (Exception ex)
+        {
+            try { Log?.Invoke($"{binding.Output} {binding.Control} failed: {ex.Message}"); }
+            catch (Exception) { /* a Log handler that throws can't be helped */ }
         }
     }
 
@@ -391,4 +407,16 @@ public sealed class Engine
             catch (Exception) { /* a Log handler that throws can't be helped */ }
         }
     }
+}
+
+/// <summary>An (output, control) pair compared the way ids are everywhere else: ignoring letter case.</summary>
+internal sealed class ControlKey : IEqualityComparer<(string Output, string Control)>
+{
+    public static readonly ControlKey Comparer = new();
+
+    public bool Equals((string Output, string Control) a, (string Output, string Control) b) =>
+        StringComparer.OrdinalIgnoreCase.Equals(a.Output, b.Output) && StringComparer.OrdinalIgnoreCase.Equals(a.Control, b.Control);
+
+    public int GetHashCode((string Output, string Control) key) =>
+        HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(key.Output), StringComparer.OrdinalIgnoreCase.GetHashCode(key.Control));
 }

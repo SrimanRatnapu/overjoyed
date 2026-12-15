@@ -303,9 +303,10 @@ public sealed class LayoutStore
 
     public static string ToJson(Layout layout) => JsonSerializer.Serialize(layout, JsonOptions);
 
-    /// <summary>The first layout that lists this game's process name, or null.</summary>
+    /// <summary>The first layout that lists this game's process name, or null. Names match the way auto-switch
+    /// matches them (GameNames: letter case, spaces and ".exe" don't matter).</summary>
     public static Layout? FindForGame(IEnumerable<Layout> layouts, string processName) =>
-        layouts.FirstOrDefault(l => l.Games.Contains(processName, StringComparer.OrdinalIgnoreCase));
+        layouts.FirstOrDefault(l => GameNames.Lists(l, processName));
 
     // Characters Windows doesn't allow in file names. Spelled out, so the same name gives the same file on every OS.
     private const string NotInFileNames = "<>:\"/\\|?*";

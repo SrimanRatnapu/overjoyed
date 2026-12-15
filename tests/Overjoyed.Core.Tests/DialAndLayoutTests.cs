@@ -135,6 +135,7 @@ public class LayoutTests
 
         Assert.Equal("SK", LayoutStore.FindForGame(layouts, "shotgunking")?.Name);
         Assert.Null(LayoutStore.FindForGame(layouts, "notepad"));
+        Assert.Equal("SK", LayoutStore.FindForGame(layouts, " ShotgunKing.exe ")?.Name); // as auto-switch matches
     }
 
     [Fact]

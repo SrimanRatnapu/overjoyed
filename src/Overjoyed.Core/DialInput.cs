@@ -270,8 +270,8 @@ public sealed class DialInput : IInputModule
             return;
         }
 
-        var start = Time.GetUtcNow();
-        var pending = new PendingPress(new DialDwell(slice, start, start + _dwellTime));
+        // A steady timestamp, like the dwell's own timer: a clock change mid-dwell mustn't jump the progress fill.
+        var pending = new PendingPress(new DialDwell(slice, Time.GetTimestamp(), _dwellTime));
         _pending = pending;
         // The timer waits for the lock, so it can't fire before Timer is set.
         pending.Timer = Time.CreateTimer(OnDwellTimer, pending, _dwellTime, Timeout.InfiniteTimeSpan);
@@ -342,15 +342,17 @@ public sealed class DialInput : IInputModule
     }
 }
 
-/// <summary>A slice waiting to be pressed: it presses at EndsAt if the pointer is still in it.</summary>
-public sealed record DialDwell(int Slice, DateTimeOffset StartedAt, DateTimeOffset EndsAt)
+/// <summary>
+/// A slice waiting to be pressed: it presses Length after StartTimestamp (a TimeProvider.GetTimestamp value) if the
+/// pointer is still in it.
+/// </summary>
+public sealed record DialDwell(int Slice, long StartTimestamp, TimeSpan Length)
 {
-    /// <summary>How far the wait has got at the given time, from 0 to 1.</summary>
-    public double ProgressAt(DateTimeOffset now)
+    /// <summary>How far the wait has got by now on this clock (the dial's Time), from 0 to 1.</summary>
+    public double Progress(TimeProvider time)
     {
-        var total = (EndsAt - StartedAt).TotalMilliseconds;
-        if (total <= 0) return 1;
-        return Math.Clamp((now - StartedAt).TotalMilliseconds / total, 0, 1);
+        if (Length <= TimeSpan.Zero) return 1;
+        return Math.Clamp(time.GetElapsedTime(StartTimestamp) / Length, 0, 1);
     }
 }
 

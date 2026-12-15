@@ -165,18 +165,18 @@ public class DwellTests
     [Fact]
     public void PendingDwell_says_which_slice_is_waiting_and_how_far_it_has_got()
     {
-        var start = _clock.GetUtcNow();
         East();
 
         var dwell = Assert.IsType<DialDwell>(_dial.PendingDwell);
         Assert.Equal(1, dwell.Slice);
-        Assert.Equal(start, dwell.StartedAt);
-        Assert.Equal(start.AddMilliseconds(500), dwell.EndsAt);
+        Assert.Equal(TimeSpan.FromMilliseconds(500), dwell.Length);
+        Assert.Equal(0.0, dwell.Progress(_clock));
 
         Advance(250);
-        Assert.Equal(0.5, dwell.ProgressAt(_clock.GetUtcNow()), precision: 6);
-        Assert.Equal(1.0, dwell.ProgressAt(_clock.GetUtcNow().AddSeconds(5)));
-        Assert.Equal(0.0, dwell.ProgressAt(start.AddSeconds(-1)));
+        Assert.Equal(0.5, dwell.Progress(_clock), precision: 6);
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(1.0, dwell.Progress(_clock));
+        Assert.Equal(1.0, (dwell with { Length = TimeSpan.Zero }).Progress(_clock));
     }
 
     [Fact]
