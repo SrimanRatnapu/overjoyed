@@ -94,6 +94,14 @@ public sealed class DialInput : IInputModule
                 _dwellTime = value;
                 if (_pending is { } pending)
                 {
+                    if (_away is not null && value == TimeSpan.Zero)
+                    {
+                        // The pointer is briefly away: don't press the slice it left now. Press when it comes back
+                        // (or not at all, if it doesn't).
+                        pending.Timer?.Dispose();
+                        pending.DueWhileAway = true;
+                        return;
+                    }
                     var signals = new List<Signal>();
                     CancelPending();
                     Enter(pending.Dwell.Slice, signals);

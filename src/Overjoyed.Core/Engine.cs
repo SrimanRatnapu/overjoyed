@@ -248,23 +248,27 @@ public sealed class Engine
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Tap:
-                var tap = new TapState();
-                _taps.Remove(key, out var earlier);
-                _taps[key] = tap; // before its timer exists: a timer that fires at once must find it
-                if (earlier is not null)
+                if (_taps.TryGetValue(key, out var earlier))
                 {
+                    if (!earlier.Down)
+                    {
+                        // Still waiting out a gap: one more press after the coming one, not instead of it.
+                        earlier.Queued++;
+                        break;
+                    }
                     // A second tap while the first is still down: let go now, and press again after TapGap, so a game
                     // reading once a frame sees the gap (a second press, not one long one).
-                    earlier.Timer?.Dispose();
-                    if (earlier.Down) output.Release(binding.Control);
-                    tap.Timer = _time.CreateTimer(_ => NextTapStep(key, tap), null, TapGap, Timeout.InfiniteTimeSpan);
+                    earlier.Down = false;
+                    output.Release(binding.Control);
+                    ScheduleTapStep(key, earlier, TapGap);
+                    break;
                 }
-                else
-                {
-                    output.Press(binding.Control);
-                    tap.Down = true;
-                    tap.Timer = _time.CreateTimer(_ => NextTapStep(key, tap), null, TapTime, Timeout.InfiniteTimeSpan);
-                }
+
+                var tap = new TapState();
+                _taps[key] = tap; // before its timer exists: a timer that fires at once must find it
+                output.Press(binding.Control);
+                tap.Down = true;
+                ScheduleTapStep(key, tap, TapTime);
                 break;
 
             case SignalKind.Press when binding.Behavior == Behavior.Toggle:
@@ -283,28 +287,46 @@ public sealed class Engine
     // A tap's next step (on a timer thread): a tap that's down is released and done; one waiting out its gap is
     // pressed and held for TapTime. Only if it's still the current tap for that control: a newer tap, a layout
     // switch or Stop may have dealt with it already.
-    private void NextTapStep((string Output, string Control) key, TapState tap)
+    // Each step gets a number, so a timer that fires late (after it was replaced, which real timers can do) is ignored.
+    private void ScheduleTapStep((string Output, string Control) key, TapState tap, TimeSpan after)
+    {
+        tap.Timer?.Dispose();
+        var step = ++tap.Step;
+        tap.Timer = _time.CreateTimer(_ => NextTapStep(key, tap, step), null, after, Timeout.InfiniteTimeSpan);
+    }
+
+    private void NextTapStep((string Output, string Control) key, TapState tap, int step)
     {
         lock (_lock)
         {
-            if (!_taps.TryGetValue(key, out var current) || !ReferenceEquals(current, tap)) return;
-            tap.Timer?.Dispose();
+            if (!_taps.TryGetValue(key, out var current) || !ReferenceEquals(current, tap) || tap.Step != step) return;
             if (!_outputs.TryGetValue(key.Output, out var output))
             {
+                tap.Timer?.Dispose();
                 _taps.Remove(key);
                 return;
             }
 
             if (tap.Down)
             {
-                _taps.Remove(key);
+                tap.Down = false;
                 Safely(() => output.Release(key.Control), $"{key.Output} {key.Control}");
+                if (tap.Queued > 0)
+                {
+                    tap.Queued--;
+                    ScheduleTapStep(key, tap, TapGap); // a tap that came in during the last gap: press again
+                }
+                else
+                {
+                    tap.Timer?.Dispose();
+                    _taps.Remove(key);
+                }
             }
             else
             {
                 tap.Down = true;
                 Safely(() => output.Press(key.Control), $"{key.Output} {key.Control}");
-                tap.Timer = _time.CreateTimer(_ => NextTapStep(key, tap), null, TapTime, Timeout.InfiniteTimeSpan);
+                ScheduleTapStep(key, tap, TapTime);
             }
         }
     }
@@ -312,7 +334,9 @@ public sealed class Engine
     private sealed class TapState
     {
         public ITimer? Timer { get; set; }
-        public bool Down { get; set; } // pressed now (false while waiting out TapGap)
+        public bool Down { get; set; }  // pressed now (false while waiting out TapGap)
+        public int Queued { get; set; } // taps still to come, each after its own gap
+        public int Step { get; set; }   // which timer is the current one
     }
 
     // Let go of everything: held and toggled controls, taps still down, and sticks away from the centre. Called with
