@@ -6,6 +6,24 @@ namespace Overjoyed.Core.Processors;
 /// </summary>
 public sealed class StickShapingProcessor : IProcessor
 {
+    /// 1) Treat Nan/Infinity as 0, then clamp to length 1
+    /// Returns the cleaned (x, y) and its length m (never more than 1)
+    private static (double X, double Y, double M) SanitizeAndClamp(float rawX, float rawY)
+    {
+        double x = float.IsFinite(rawX) ? rawX : 0.0;
+        double y = float.IsFinite(rawY) ? rawY : 0.0;
+
+        double m = Math.Sqrt(x * x + y * y);
+        if (m > 1.0) 
+        {
+            x /= m;
+            y /= m;
+            m = 1.0;
+        }
+
+        return (x, y, m); 
+    }
+    
     /// <summary>Movements shorter than this (0..1) become zero. Ignores small tremors.</summary>
     public float DeadZone { get; init; } = 0.15f;
 
