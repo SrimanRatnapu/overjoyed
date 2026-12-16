@@ -2,7 +2,6 @@ namespace Overjoyed.Core.Processors;
 
 /// <summary>
 /// "Accessible aim" v1: dead zone, response curve and smoothing for Move signals (sticks, gaze).
-/// TODO (Person B, task B3): implement as described in docs/PERSON_B_TASKS.md, test first.
 /// </summary>
 public sealed class StickShapingProcessor : IProcessor
 {    
