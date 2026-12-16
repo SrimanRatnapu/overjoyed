@@ -51,8 +51,34 @@ public sealed class StickShapingProcessor : IProcessor
     /// Last output per stick, keyed by TriggerId. A missing entry means (0, 0).
     private readonly Dictionary<string, (double X, double Y)> _previous = new();
 
-    public Signal? Process(Signal signal) => throw new NotImplementedException("Task B3");
+    public Signal? Process(Signal signal)
+    {
+        // Press and Release pass through untouched.
+        if (signal.Kind != SignalKind.Move)
+            return signal;
 
+        // Steps 0 and 1: clean up and clamp.
+        var (x, y, m) = SanitizeAndClamp(signal.X, signal.Y);
+
+        // Steps 2 to 5: dead zone, rescale, curve, direction.
+        double cx, cy;
+        if (IsInDeadZone(m))
+        {
+            cx = 0.0;
+            cy = 0.0;
+        }
+        else
+        {
+            double shaped = ApplyCurve(Rescale(m));
+            (cx, cy) = ApplyDirection(x, y, m, shaped);
+        }
+
+        // Step 6: smoothing always runs, even for a dead-zone result.
+        var (sx, sy) = ApplySmoothing(signal.TriggerId, cx, cy);
+
+        return signal with { X = (float)sx, Y = (float)sy };
+    }
+    
     /// Step 1: Treat Nan/Infinity as 0, then clamp to length 1
     /// Returns the cleaned (x, y) and its length m (never more than 1)
     private static (double X, double Y, double M) SanitizeAndClamp(float rawX, float rawY)
