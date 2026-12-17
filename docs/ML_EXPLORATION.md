@@ -1,6 +1,12 @@
 # Machine learning and RL in Overjoyed: options (exploration)
 
-Written Dec 14. Nothing here is built yet. This is a map of where a model could help, what each option would take,
+Written Dec 14 for the C# version. **Since Dec 17 the interface is a website** ([STACK_DECISION.md](STACK_DECISION.md)):
+the ideas carry over unchanged, but the class names and code sketches below refer to the C# code at commit
+[`178ade7`](https://github.com/SrimanRatnapu/overjoyed/tree/178ade7e964c0d25dfe321955a0933ca5e44d448). In the web
+version, "Core" is `src/core`, `settings.json` is the player's profile, and an API key for Option B would live in
+Anthony's C# app, never in the page.
+
+Nothing here is built yet. This is a map of where a model could help, what each option would take,
 and which ones are worth doing.
 
 ## Short answer
