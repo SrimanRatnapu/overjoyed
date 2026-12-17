@@ -2,7 +2,7 @@
 
 Written Dec 14 for the C# version. **Since Dec 17 the interface is a website** ([STACK_DECISION.md](STACK_DECISION.md)):
 the ideas carry over unchanged, but the class names and code sketches below refer to the C# code at commit
-[`178ade7`](https://github.com/SrimanRatnapu/overjoyed/tree/178ade7e964c0d25dfe321955a0933ca5e44d448). In the web
+[`d229e3f`](https://github.com/SrimanRatnapu/overjoyed/tree/d229e3f417d3dd89c0c8b3860a8524d26120cf54). In the web
 version, "Core" is `src/core`, `settings.json` is the player's profile, and an API key for Option B would live in
 Anthony's C# app, never in the page.
 

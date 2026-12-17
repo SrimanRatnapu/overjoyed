@@ -7,9 +7,10 @@ no controller.
 Do them in order and stop whenever you run out of time. Each one is independent: push it straight to `main` once
 `npm test` passes.
 
-These are B3, B4 and B5 from the C# plan, moved to TypeScript. The old C# stubs are at commit
-[`178ade7`](https://github.com/SrimanRatnapu/overjoyed/tree/178ade7e964c0d25dfe321955a0933ca5e44d448/src/Overjoyed.Core)
-if you want to compare, but you don't need them.
+These are B3, B4 and B5 from the C# plan, moved to TypeScript. **Stick shaping (now B2) you already wrote in C# on
+Dec 16** ([PR #1](https://github.com/SrimanRatnapu/overjoyed/pull/1)): porting your own code and tests is quicker
+than starting over. The C# code is kept at commit
+[`d229e3f`](https://github.com/SrimanRatnapu/overjoyed/tree/d229e3f417d3dd89c0c8b3860a8524d26120cf54/src/Overjoyed.Core).
 
 ## B0. Get set up (~0.5 h) · once A1 is on `main` (Dec 19)
 
@@ -80,12 +81,13 @@ export class DebounceProcessor implements Processor {
 
 ---
 
-## B2. Stick shaping: "accessible aim" v1 (~2 h)
+## B2. Stick shaping: "accessible aim" v1 (~1 h: a port of your C# version)
 
 **Why:** players with limited motor control need sticks that ignore small tremors and give fine control near the
 centre.
 
-**File:** `src/core/processors/stickShaping.ts` (stub exists).
+**File:** `src/core/processors/stickShaping.ts` (stub exists). Port `StickShapingProcessor.cs` and
+`StickShapingTests.cs` from your PR; the spec below is the same one.
 
 ```ts
 export class StickShapingProcessor implements Processor {

@@ -56,7 +56,7 @@ build. For each case, note what still works:
 | Behind a game, windowed | Shotgun King (or any game) windowed on top of part of the page. |
 | Fully covered | A maximized window over the page. Wait 1 minute (browsers slow covered pages more over time). |
 | Minimized | Minimize the page's window. |
-| Virtual pad | If Anthony's app (or the old C# app at `178ade7`) can create the virtual Xbox pad: how does it show up in the page's gamepad list next to a real pad? |
+| Virtual pad | If Anthony's app (or the old C# app at `d229e3f`) can create the virtual Xbox pad: how does it show up in the page's gamepad list next to a real pad? |
 
 **Also while you're on Windows:** confirm Shotgun King's process name (Task Manager → Details, without `.exe`)
 and its controller mapping, for the TODO in `layouts/shotgun-king.json`. After Jan 4 nobody can check it.
@@ -74,7 +74,7 @@ Results: *(to fill in)*
 
 ## A3. Engine and layouts in TypeScript · Dec 20–27
 
-**Claude** ports from the C# version (commit `178ade7`, `src/Overjoyed.Core`), with its tests:
+**Claude** ports from the C# version (commit `d229e3f`, `src/Overjoyed.Core`), with its tests:
 
 - **`layout.ts` / `layoutStore.ts`:** load layouts as JSON with `//` comments; a misspelled property is an error; a
   bad file is named and the others still load. User layouts come from the bridge's storage; samples from

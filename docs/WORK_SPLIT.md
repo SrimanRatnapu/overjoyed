@@ -2,7 +2,7 @@
 
 Revised Dec 17, after Anthony asked for the interface as a website inside his C# .NET MAUI app (see
 [STACK_DECISION.md](STACK_DECISION.md)). The C# / WPF plan from Dec 11 is replaced; its code is kept at commit
-[`178ade7`](https://github.com/SrimanRatnapu/overjoyed/tree/178ade7e964c0d25dfe321955a0933ca5e44d448) as a
+[`d229e3f`](https://github.com/SrimanRatnapu/overjoyed/tree/d229e3f417d3dd89c0c8b3860a8524d26120cf54) as a
 reference.
 
 **Two dates matter:**
@@ -57,11 +57,12 @@ isn't on `main` by its deadline, A picks it up. That's planned for, not a failur
 |---|---|---|---|
 | B0 | **Get set up.** Clone, `npm install`, `npm test`, read the README and `src/core/signal.ts` | ~0.5 h | After A1 lands (Dec 19) |
 | B1 | **Debounce processor** (tremor filter), with a fake clock in tests | ~1.5 h | Jan 4 |
-| B2 | **Stick shaping processor**: dead zone, response curve, smoothing (accessible aim v1) | ~2 h | Jan 4 |
+| B2 | **Stick shaping processor**: port B's own C# version (done Dec 16) and its tests | ~1 h | Jan 4 |
 | B3 | **Layout validator**: clear errors for typos in layouts | ~1.5 h | Jan 2 (A6 uses it) |
 | B4 | *(Stretch)* **Output preview** for the mock bridge: a controller picture that lights up | ~2 h | Any time |
 
-B1–B3 were B's tasks in the C# plan too, and were never started there; the specs carry over almost unchanged.
+B1–B3 were B's tasks in the C# plan too. Stick shaping was finished in C# on Dec 16 (PR #1), so B2 is a port;
+the other specs carry over almost unchanged.
 
 ## What we need from Anthony
 

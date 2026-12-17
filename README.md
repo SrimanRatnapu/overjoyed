@@ -49,7 +49,7 @@ The message list between the two halves is a **draft for Anthony to agree**: [do
 
 - **The plan changed on Dec 16.** We first built a full C# / WPF app. Anthony now wants the interface as a website in
   his MAUI app, so that app was removed from this repo. **It's kept at commit
-  [`178ade7`](https://github.com/SrimanRatnapu/overjoyed/tree/178ade7e964c0d25dfe321955a0933ca5e44d448)**:
+  [`d229e3f`](https://github.com/SrimanRatnapu/overjoyed/tree/d229e3f417d3dd89c0c8b3860a8524d26120cf54)**:
   the engine rules, dial maths and tests there are the reference for the TypeScript port, and Anthony is welcome to
   reuse its Windows output code. It never ran on Windows.
 - **No web code yet.** The project is set up in task A1. Plans: [WORK_SPLIT.md](docs/WORK_SPLIT.md) (overview),

@@ -6,7 +6,7 @@ by the MAUI app, which we talk to through bridge messages ([BRIDGE_API.md](BRIDG
 
 ## What changed
 
-On Dec 11 we picked C# / WPF for everything ([the old decision](https://github.com/SrimanRatnapu/overjoyed/blob/178ade7e964c0d25dfe321955a0933ca5e44d448/docs/STACK_DECISION.md)).
+On Dec 11 we picked C# / WPF for everything ([the old decision](https://github.com/SrimanRatnapu/overjoyed/blob/d229e3f417d3dd89c0c8b3860a8524d26120cf54/docs/STACK_DECISION.md)).
 On Dec 16 Anthony asked for the interface as an HTML/JS website that his C# app embeds, and sent the architecture
 in the README: input framework → HTML/JS interface → C# MAUI helper app → game. Games run **outside** the hub, and
 "the API tells C# to press buttons".
@@ -52,4 +52,4 @@ This suits us: nobody on the team has Windows after Jan 4, and a website can be 
 The engine's rules (README, "Rules the engine keeps"), the dial with dwell, grace time and edge forgiveness, the
 layout format, the processor specs, the accessibility rules, and the ML ideas in [ML_EXPLORATION.md](ML_EXPLORATION.md).
 The C# code and its ~4,900 lines of tests are the reference when porting: see commit
-[`178ade7`](https://github.com/SrimanRatnapu/overjoyed/tree/178ade7e964c0d25dfe321955a0933ca5e44d448).
+[`d229e3f`](https://github.com/SrimanRatnapu/overjoyed/tree/d229e3f417d3dd89c0c8b3860a8524d26120cf54).
