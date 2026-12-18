@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overjoyed: background input check (task A2)</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 1.5rem; background: #111; color: #eee; }
+  h1 { font-size: 1.4rem; }
+  button { font: inherit; padding: .4rem .9rem; margin: 0 .4rem .4rem 0; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { border: 1px solid #555; padding: .2rem .5rem; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  .bad { background: #5a1d1d; }
+  .ok { background: #1d4a2a; }
+  #hover { width: 260px; height: 160px; border: 3px dashed #888; display: grid; place-items: center; margin: .5rem 0; }
+  code { background: #222; padding: 0 .3rem; }
+</style>
+</head>
+<body>
+<h1>Background input check (task A2)</h1>
+<p>Open this page in <strong>Microsoft Edge</strong> (or in Anthony's app). Then go through the cases in
+<code>docs/PERSON_A_PLAN.md</code> (A2): focused, beside Notepad, behind a game, fully covered, minimized.
+Each row is one second. Red means the page stopped getting that input or its timers ran late.</p>
+<p>
+  <button id="camera">Start camera</button>
+  <button id="copy">Copy results</button>
+  <button id="clear">Clear</button>
+  <span id="speech"></span>
+</p>
+<div id="hover">Hover here (don't click)</div>
+<p id="pads">Gamepads: none yet. Press a button on the pad.</p>
+<table>
+  <thead><tr><th>Time</th><th>Visible</th><th>Focused</th><th>Timer late (avg / max ms)</th><th>Frames/s</th>
+  <th>Pointer moves</th><th>Keys</th><th>Pad reads</th><th>Pad changes</th><th>Camera frames</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<script>
+(() => {
+  const rows = document.getElementById("rows");
+  const results = [];
+  let c = fresh();
+  function fresh() { return { lateSum: 0, lateMax: 0, ticks: 0, frames: 0, pointer: 0, keys: [], pad: 0, padChanges: 0, camera: 0 }; }
+
+  // Timers: a 16 ms interval, and how late each tick is.
+  let expected = performance.now() + 16;
+  setInterval(() => {
+    const now = performance.now();
+    const late = Math.max(0, now - expected);
+    c.lateSum += late; c.lateMax = Math.max(c.lateMax, late); c.ticks++;
+    expected = now + 16;
+    readPads();
+  }, 16);
+
+  // Animation frames (these stop in hidden windows).
+  const frame = () => { c.frames++; requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+
+  // Pointer and keys.
+  document.getElementById("hover").addEventListener("pointermove", () => c.pointer++);
+  addEventListener("keydown", (e) => c.keys.push(e.key));
+
+  // Gamepads, read from the timer (not animation frames, which stop when hidden).
+  let lastPad = "";
+  function readPads() {
+    const pads = [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
+    if (pads.length === 0) return;
+    c.pad++;
+    const state = pads.map((p) => p.buttons.map((b) => (b.pressed ? 1 : 0)).join("") + p.axes.map((a) => a.toFixed(1)).join(",")).join("|");
+    if (state !== lastPad) { c.padChanges++; lastPad = state; }
+    document.getElementById("pads").textContent = "Gamepads: " + pads.map((p) => `#${p.index} "${p.id}" (mapping: ${p.mapping || "none"})`).join("; ");
+  }
+
+  // Camera: frames delivered per second.
+  document.getElementById("camera").addEventListener("click", async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const video = Object.assign(document.createElement("video"), { srcObject: stream, muted: true, playsInline: true, width: 160 });
+      document.getElementById("hover").after(video);
+      await video.play();
+      const count = () => { c.camera++; video.requestVideoFrameCallback(count); };
+      video.requestVideoFrameCallback(count);
+    } catch (e) { alert("Camera failed: " + e.message); }
+  });
+
+  document.getElementById("speech").textContent =
+    "Speech recognition: " + ("SpeechRecognition" in window || "webkitSpeechRecognition" in window ? "exists (still check it works)" : "not available");
+
+  // One row per second.
+  const start = performance.now();
+  setInterval(() => {
+    const r = {
+      t: ((performance.now() - start) / 1000).toFixed(0),
+      visible: document.visibilityState,
+      focused: document.hasFocus(),
+      lateAvg: c.ticks ? (c.lateSum / c.ticks).toFixed(0) : "no ticks",
+      lateMax: c.lateMax.toFixed(0),
+      frames: c.frames, pointer: c.pointer, keys: c.keys.join(" "), pad: c.pad, padChanges: c.padChanges, camera: c.camera,
+    };
+    results.push(r);
+    const tr = document.createElement("tr");
+    const cell = (text, bad) => `<td class="${bad === undefined ? "" : bad ? "bad" : "ok"}">${text}</td>`;
+    tr.innerHTML = cell(r.t) + cell(r.visible, r.visible !== "visible") + cell(r.focused ? "yes" : "no") +
+      cell(`${r.lateAvg} / ${r.lateMax}`, c.ticks === 0 || c.lateMax > 100) + cell(r.frames, r.frames < 20) +
+      cell(r.pointer) + cell(r.keys.replace(/</g, "&lt;")) + cell(r.pad, lastPad !== "" && r.pad < 20) + cell(r.padChanges) + cell(r.camera);
+    rows.prepend(tr);
+    while (rows.children.length > 120) rows.lastChild.remove();
+    c = fresh();
+  }, 1000);
+
+  document.getElementById("copy").addEventListener("click", () => {
+    const head = "time\tvisible\tfocused\tlateAvg\tlateMax\tframes\tpointer\tkeys\tpadReads\tpadChanges\tcamera";
+    const text = [navigator.userAgent, document.getElementById("pads").textContent, document.getElementById("speech").textContent, head,
+      ...results.map((r) => [r.t, r.visible, r.focused, r.lateAvg, r.lateMax, r.frames, r.pointer, r.keys, r.pad, r.padChanges, r.camera].join("\t"))].join("\n");
+    navigator.clipboard.writeText(text).then(() => alert("Copied " + results.length + " seconds."), () => alert("Couldn't copy."));
+  });
+  document.getElementById("clear").addEventListener("click", () => { results.length = 0; rows.replaceChildren(); });
+})();
+</script>
+</body>
+</html>
