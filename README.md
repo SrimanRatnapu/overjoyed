@@ -45,24 +45,27 @@ GAME / PLAY EXPERIENCE        keyboard · gamepad (virtual Xbox) · Nintendo Swi
 
 The message list between the two halves is a **draft for Anthony to agree**: [docs/BRIDGE_API.md](docs/BRIDGE_API.md).
 
-## Status (Dec 17)
+## Status (Dec 18)
 
 - **The plan changed on Dec 16.** We first built a full C# / WPF app. Anthony now wants the interface as a website in
   his MAUI app, so that app was removed from this repo. **It's kept at commit
   [`d229e3f`](https://github.com/SrimanRatnapu/overjoyed/tree/d229e3f417d3dd89c0c8b3860a8524d26120cf54)**:
-  the engine rules, dial maths and tests there are the reference for the TypeScript port, and Anthony is welcome to
-  reuse its Windows output code. It never ran on Windows.
-- **No web code yet.** The project is set up in task A1. Plans: [WORK_SPLIT.md](docs/WORK_SPLIT.md) (overview),
-  [PERSON_A_PLAN.md](docs/PERSON_A_PLAN.md), [PERSON_B_TASKS.md](docs/PERSON_B_TASKS.md),
-  [STACK_DECISION.md](docs/STACK_DECISION.md).
-- **We have Windows only until Jan 4.** Anything that needs Windows (task A2's checks) happens before then.
+  the reference for the port, and Anthony is welcome to reuse its Windows output code. It never ran on Windows.
+- **The web hub runs** in a browser against the mock bridge: the engine, dial, gamepad and switch inputs, the module
+  system, all six screens (Home, Modules, Controller designer, Settings, Profiles, Help), profiles with
+  export/import, and auto-switching. 72 unit tests and 12 browser tests pass, with no axe failures in any theme.
+- **Not done:** Person B's tasks (B1–B4, stubs in place), the Windows check (A2: `spikes/background.html`), screen
+  reader checks by a person, and anything on Anthony's side. Details per task in
+  [PERSON_A_PLAN.md](docs/PERSON_A_PLAN.md).
+- **We have Windows only until Jan 4.** Anything that needs Windows happens before then.
 
-## Folders (planned in A1)
+## Folders
 
 | Folder | What's in it |
 |---|---|
-| `src/core` | Signals, engine, layouts and their validator, processors, dial logic. Plain TypeScript, no DOM, no timers of its own (a clock is passed in), so it tests in Node. |
-| `src/modules` | Input modules: on-screen dial, keyboard and switches, gamepad, later voice and eye gaze |
+| `src/core` | Signals, engine, layouts and their validator, processors, dial logic, profiles, the module registry. Plain TypeScript, no DOM, timers passed in, so it tests in Node. |
+| `src/app` | `Hub`: ties the bridge, engine, modules, profiles and layouts together for the screens |
+| `src/modules` | Input modules: on-screen dial, keyboard and switches, gamepad, inputs from the C# app; later voice and eye gaze |
 | `src/bridge` | The bridge interface, the WebView transport and the mock bridge |
 | `src/ui` | The hub screens (React) |
 | `e2e/` | Playwright tests: keyboard-only journeys and axe-core accessibility scans |
@@ -70,12 +73,17 @@ The message list between the two halves is a **draft for Anthony to agree**: [do
 | `spikes/` | Throwaway test pages, e.g. the Windows background-input check (A2) |
 | `docs/` | Plans, the stack decision, the bridge API, ML ideas |
 
-## Getting started (any OS, once A1 is in)
+## Getting started (any OS)
 
 1. Install Node.js 22 LTS or newer.
-2. `npm install`, then `npm test` (unit tests) and `npm run e2e` (browser and accessibility tests).
-3. `npm run dev` and open the address it prints. The mock bridge is used automatically outside the MAUI app; its
-   panel shows each message that would go to C#.
+2. `npm install`, then `npm test` (unit tests) and `npm run e2e` (browser and accessibility tests). The first
+   `npm run e2e` on a new machine needs `npx playwright install chromium`.
+3. `npm run dev` and open the address it prints. Outside the MAUI app the mock bridge is used: the panel at the
+   bottom shows what's held and every message that would go to C#, and can pretend a game came to the front.
+4. `npm run build` makes the static site in `dist/` for Anthony's app (it works from any folder).
+5. **The Windows check (A2):** on Windows, `npm run dev`, then open `/spikes/background.html` in Edge.
+
+GitHub Actions runs the type check, unit tests and browser tests on every push.
 
 ## Accessibility rules (non-negotiable)
 
@@ -106,5 +114,5 @@ The message list between the two halves is a **draft for Anthony to agree**: [do
 
 - Trigger ids: `moduleId.name` (`dial.north`, `gamepad.A`). Ids and control names ignore letter case.
 - Coordinates: `-1..1`, **+Y is down** (like the screen). The C# side converts for devices that differ.
-- Work goes on `main` when `npm test` and `npm run e2e` are green. Don't change `src/core/modules.ts` (the module
+- Work goes on `main` when `npm run typecheck`, `npm test` and `npm run e2e` are green. Don't change `src/core/modules.ts` (the module
   interfaces) or the bridge messages without telling the team, and Anthony for the bridge.

@@ -2,6 +2,26 @@
 
 The details behind tasks A1–A8 in [WORK_SPLIT.md](WORK_SPLIT.md). Revised Dec 17; replaces the C# plan of Dec 12.
 
+## Where things stand (Dec 18)
+
+Claude's part of A1 and A3–A7 is written and tested in Chromium. What's left is mostly yours: things that need
+Windows, a device, a screen reader, or Anthony.
+
+| Task | Claude's part | Your part, still to do |
+|---|---|---|
+| A1 | ✅ Project, mock bridge, B's stubs, CI | Run it on your Mac; **send BRIDGE_API.md to Anthony**; tell B to start |
+| A2 | ✅ `spikes/background.html` | **On Windows, before Jan 4.** Fill in the results table below |
+| A3 | ✅ Engine, layouts, dial, auto-switch, with tests | Read the engine rules; say if anything should feel different |
+| A4 | ✅ Module registry, dial, keys/switches, gamepad, inputs from C# | Try a real gamepad on your Mac (`npm run dev`) |
+| A5 | ✅ All six screens, settings, profiles, export/import | Keyboard-only walkthrough |
+| A6 | ✅ Controller designer (uses B3's validator once it exists) | Make a layout keyboard-only with a screen reader on |
+| A7 | ✅ axe on every page in every theme and at 200% text; keyboard journeys | **NVDA or Narrator on Windows by Jan 4**, VoiceOver after |
+| A8 | Not started: the script waits for A2 and Anthony | Record and send |
+
+Not built yet, on purpose: the dial as its own always-on-top page for Anthony's overlay window (waits for his answer
+to question 3), Windows high contrast checked by a person, and the processors from B1/B2 wired into the engine
+(the hub adds them once they stop throwing "not done yet").
+
 ## How we split the work
 
 Same as before: **Claude writes the code** in a cloud session, and **you** test what needs a person, a device or
